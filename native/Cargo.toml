@@ -25,7 +25,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-notification = "2"
 fq-core = { path = "../crates/fq-core", default-features = false, features = ["sqlite"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "json"] }
-pgp = "0.16"
+pgp = "0.21"
 sha2 = "0.11"
 hex = "0.4"
 thiserror = "2"
