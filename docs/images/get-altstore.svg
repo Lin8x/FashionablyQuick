@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="68" viewBox="0 0 232 68" role="img" aria-label="Get it with AltStore or SideStore">
+  <rect width="232" height="68" rx="14" fill="#111418"/>
+  <rect x="1" y="1" width="230" height="66" rx="13" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
+  <g transform="translate(16 16)"><path d="M18 2l16 30H2z" fill="#1fa79e"/><path d="M18 14l7 13H11z" fill="#111418"/></g>
+  <text x="66" y="29" fill="#fff" fill-opacity=".8" font-family="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="13">GET IT WITH</text>
+  <text x="66" y="52" fill="#fff" font-family="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" font-weight="700">AltStore</text>
+</svg>

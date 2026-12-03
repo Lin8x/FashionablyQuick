@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="68" viewBox="0 0 232 68" role="img" aria-label="Get it with Obtainium">
+  <rect width="232" height="68" rx="14" fill="#111418"/>
+  <rect x="1" y="1" width="230" height="66" rx="13" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
+  <g transform="translate(16 16)"><circle cx="18" cy="18" r="16" fill="#6438b5"/><path d="M18 8v13M12 16l6 6 6-6M10 27h16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="66" y="29" fill="#fff" fill-opacity=".8" font-family="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="13">GET IT WITH</text>
+  <text x="66" y="52" fill="#fff" font-family="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" font-weight="700">Obtainium</text>
+</svg>

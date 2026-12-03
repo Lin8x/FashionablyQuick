@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="68" viewBox="0 0 232 68" role="img" aria-label="Build it with Xcode">
+  <rect width="232" height="68" rx="14" fill="#111418"/>
+  <rect x="1" y="1" width="230" height="66" rx="13" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
+  <g transform="translate(16 16)"><rect x="2" y="2" width="32" height="32" rx="8" fill="#1d8cf8"/><path d="M11 26l14-16M13 10h6M17 26h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+  <text x="66" y="29" fill="#fff" fill-opacity=".8" font-family="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="13">BUILD IT WITH</text>
+  <text x="66" y="52" fill="#fff" font-family="-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" font-weight="700">Xcode</text>
+</svg>
