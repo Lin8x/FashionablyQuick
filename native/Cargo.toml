@@ -1,0 +1,42 @@
+[package]
+name = "fashionablyquick"
+description = "FashionablyQuick for Windows, macOS, Linux and Android (Tauri shell around the web UI and the native core)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "fashionablyquick_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+fq-wasm = { path = "../crates/fq-wasm" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.23"
+tauri = { version = "2", features = [] }
+tauri-plugin-notification = "2"
+fq-core = { path = "../crates/fq-core", default-features = false, features = ["sqlite"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "json"] }
+pgp = "0.16"
+sha2 = "0.11"
+hex = "0.4"
+thiserror = "2"
+
+[lints]
+workspace = true
+
+# Desktop: the master key in the OS keystore. Android keeps it in the Android Keystore through
+# the app layer (see keys.rs).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+fq-core = { path = "../crates/fq-core", default-features = false, features = ["sqlite", "os-keystore"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

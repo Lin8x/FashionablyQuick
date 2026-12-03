@@ -5,7 +5,11 @@ import { t } from "../i18n";
 // WebCrypto key; both live in this site's IndexedDB. Scripts on this origin could use the key,
 // but it can't be read out as bytes. A passphrase lock adds Argon2id (256 MiB) on top, so the
 // closet can't be opened without the passphrase. See docs/encryption.md.
-import { core } from "./client";
+//
+// In the native apps the key itself goes to the OS keystore (or, with a passphrase lock, to a
+// passphrase-sealed file); IndexedDB keeps only the device name and pairing state.
+import { core, native } from "./client";
+import { invoke } from "@tauri-apps/api/core";
 import { view } from "../bytes";
 
 const DB = "fashionablyquick";
@@ -14,9 +18,10 @@ const STORE = "keys";
 type Stored = {
   name: string;
   deviceName: string;
-  wrapped: ArrayBuffer;
-  iv: Uint8Array;
-  wrappingKey: CryptoKey;
+  wrapped?: ArrayBuffer;
+  iv?: Uint8Array;
+  wrappingKey?: CryptoKey;
+  native?: boolean;
   passphrase?: boolean;
   pending?: { sealed: number[]; public: number[]; fingerprint: string; device: string };
 };
@@ -45,7 +50,21 @@ export async function savedCloset(): Promise<Stored | undefined> {
   return tx("readonly", (s) => s.get(CLOSET) as IDBRequest<Stored | undefined>);
 }
 
+const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
 async function store(master: Uint8Array, deviceName: string, passphrase?: string, pending?: Stored["pending"]) {
+  if (native) {
+    const inner = passphrase ? await core<Uint8Array>("wrapMaster", master, passphrase) : master;
+    try {
+      await invoke("key_store", { bytes: b64(inner), sealed: !!passphrase });
+    } catch (e) {
+      if (String(e).startsWith("keystore-unavailable")) throw new Error(t("keys-keystore-unavailable"));
+      throw e;
+    }
+    await tx("readwrite", (s) => s.put({ name: CLOSET, deviceName, native: true, passphrase: !!passphrase, pending } satisfies Stored));
+    return;
+  }
   const wrappingKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   const inner = passphrase ? await core<Uint8Array>("wrapMaster", master, passphrase) : master;
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -65,7 +84,14 @@ export async function newMasterKey(deviceName: string, passphrase?: string): Pro
 export async function masterKey(passphrase?: string): Promise<Uint8Array> {
   const s = await savedCloset();
   if (!s) throw new Error(t("keys-there-s-no-closet-on"));
-  const inner = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: view(s.iv) }, s.wrappingKey, s.wrapped));
+  if (s.native) {
+    const k = await invoke<{ kind: string; key?: string; sealed?: string }>("key_load");
+    if (k.kind === "keystore") return unb64(k.key!);
+    if (k.kind !== "passphrase") throw new Error(t("keys-there-s-no-closet-on"));
+    if (!passphrase) throw new Error(t("keys-enter-your-passphrase"));
+    return core<Uint8Array>("unwrapMaster", unb64(k.sealed!), passphrase);
+  }
+  const inner = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: view(s.iv!) }, s.wrappingKey!, s.wrapped!));
   if (!s.passphrase) return inner;
   if (!passphrase) throw new Error(t("keys-enter-your-passphrase"));
   return core<Uint8Array>("unwrapMaster", inner, passphrase);
@@ -91,5 +117,6 @@ export async function clearPending() {
 
 /** Forgets the key. The encrypted closet in this browser can no longer be opened. */
 export async function forgetKey() {
+  if (native) await invoke("key_forget");
   await tx("readwrite", (s) => s.delete(CLOSET));
 }

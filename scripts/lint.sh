@@ -7,7 +7,7 @@
 . "$(dirname "$0")/_lib.sh"
 [[ "${1:-}" =~ ^(-h|--help)$ ]] && { usage; exit 0; }
 run cargo fmt --all --check
-run cargo clippy --workspace --all-targets --locked -- -D warnings
+run cargo clippy "${WORKSPACE[@]}" --all-targets --locked -- -D warnings
 step "bash -n scripts"
 for f in scripts/*.sh tests/scripts/*.sh; do bash -n "$f"; done
 if have shellcheck; then

@@ -668,3 +668,24 @@ push-server-off = Your server has notifications turned off.
 ## Backup storage test
 backups-test-connected = Connected: a small test file was written.
 backups-test-unreachable = Couldn't reach it from this browser. The storage must allow this site (CORS) and use HTTPS. { $error }
+
+## Native apps
+keys-keystore-unavailable = This computer's keystore can't be reached (on Linux, a Secret Service such as GNOME Keyring or KWallet). Turn on a passphrase lock to keep the key protected without it.
+native-updates = Updates
+native-installed-as = Installed as: { $kind }
+native-update-with-package-manager = Your package manager updates this copy. Run:
+native-channel = Update channel
+native-channel-stable = Stable
+native-channel-beta = Beta (pre-releases)
+native-check-daily = Check once a day and tell me about new versions
+native-install-version = Install { $version }
+native-available = Version { $version } is available.
+native-release-notes = Release notes
+native-installed-restart = Installed. Restart FashionablyQuick to use the new version.
+native-downloaded = Downloaded and verified: { $path }. Open it to finish installing.
+native-update-safety = Updates are checked against the release's signed checksums, and your closet is backed up before installing. Nothing installs unless you choose it.
+native-update-available-title = FashionablyQuick update
+native-update-available-body = Version { $version } is available. Open Settings → About to install it.
+native-verify-title = Check a download
+native-verify-help = Official releases come with SHA256SUMS signed by the FashionablyQuick release key. Compare the key's fingerprint with the one below before trusting a download.
+native-verify-no-key = The release key is published with the first release (0.2.0). This build doesn't include it yet.

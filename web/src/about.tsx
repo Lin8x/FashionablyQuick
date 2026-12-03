@@ -5,6 +5,8 @@ import { Copy, RefreshCw } from "lucide-react";
 import { core } from "./core/client";
 import { applyUpdate, checkForUpdate, onUpdate } from "./updates";
 import { syncState } from "./sync";
+import { native } from "./core/client";
+import { NativeUpdates } from "./native-updates";
 
 declare const __APP_VERSION__: string;
 
@@ -69,8 +71,9 @@ export function About({ notify }: { notify: (s: string) => void }) {
         <button className="button secondary" onClick={async () => setStorage({ ...storage, persisted: await navigator.storage.persist() })}>
           {t("about-ask-the-browser-to-keep")}</button>
       )}
+      {native && <NativeUpdates notify={notify} />}
       <div className="button-row">
-        {waiting ? (
+        {native ? null : waiting ? (
           <button className="button primary" onClick={applyUpdate}>
             {t("about-update-ready-reload-now")}</button>
         ) : (
@@ -96,7 +99,7 @@ export function About({ notify }: { notify: (s: string) => void }) {
         >
           <Copy size={16} /> {" "}{t("about-copy-diagnostics")}</button>
       </div>
-      <p className="hint">{t("about-updates-come-from-the-server")}</p>
+      {!native && <p className="hint">{t("about-updates-come-from-the-server")}</p>}
       <p className="hint">{t("about-fashionablyquick-is-open-source-under")}</p>
     </section>
   );

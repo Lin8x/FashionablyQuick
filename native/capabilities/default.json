@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The app window: the core, the keystore, install info and notifications.",
+  "windows": ["main"],
+  "permissions": ["core:default", "notification:default"]
+}

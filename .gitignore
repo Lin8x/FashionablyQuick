@@ -50,3 +50,6 @@ deploy/server.env
 /web/public/models/
 /web/node_modules/
 /web/tests/e2e/artifacts/
+
+# Tauri generated schemas
+/native/gen/schemas/

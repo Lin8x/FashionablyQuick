@@ -6,6 +6,11 @@
 !server/**
 !i18n/**
 !web/**
+# The native app's manifest and sources: cargo needs every workspace member to resolve, but the
+# image doesn't build it.
+!native/Cargo.toml
+!native/build.rs
+!native/src/**
 web/node_modules
 web/dist
 web/build

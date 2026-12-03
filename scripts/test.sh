@@ -10,9 +10,9 @@ case "${1:-}" in
   -h|--help) usage; exit 0 ;;
   --watch) have cargo-watch || die "Install cargo-watch: cargo install cargo-watch"; exec cargo watch -x "test --workspace" ;;
   "") ;;
-  *) run cargo test --workspace --locked -- "$1"; exit ;;
+  *) run cargo test "${WORKSPACE[@]}" --locked -- "$1"; exit ;;
 esac
-run cargo test --workspace --locked
+run cargo test "${WORKSPACE[@]}" --locked
 step "Script tests"
 for t in tests/scripts/*.test.sh; do run bash "$t"; done
 ok "All tests passed"

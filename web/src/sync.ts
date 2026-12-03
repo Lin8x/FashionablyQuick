@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 // Sync through a FashionablyQuick relay server. Everything sent is already encrypted and signed
 // by the core; the server stores ciphertext only. Optional: the closet works without it.
-import { call, core } from "./core/client";
+import { call, core, native } from "./core/client";
 import { view } from "./bytes";
 import { cutoutId } from "./processing";
 import { masterKey, savedCloset, savePending, clearPending, CLOSET } from "./core/keys";
@@ -332,7 +332,8 @@ export async function fingerprintOf(publicB64: string): Promise<string> {
 
 /** Whether this browser could receive Web Push at all. */
 export function pushSupported() {
-  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // The native apps notify through the operating system instead (no service worker there).
+  return !native && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
 function urlB64(s: string) {

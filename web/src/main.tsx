@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import { BackupSettings, runScheduledBackup } from "./backups";
+import { startUpdateChecks } from "./native";
 import { SectionTabs } from "./tabs";
 import { LayerControls, defaultPlan } from "./layers";
 import { Inspiration } from "./ideas";
@@ -86,7 +87,7 @@ import { CommandPalette } from "./palette";
 import { registerServiceWorker, onUpdate, applyUpdate } from "./updates";
 import { startAutoSync, syncNow, syncState } from "./sync";
 import { isOpen } from "./session";
-import { call } from "./core/client";
+import { call, native } from "./core/client";
 const fresh = () =>
   ({
     name: "",
@@ -1509,7 +1510,8 @@ function App() {
       applyAppearance(a.data.personal || a.data.default),
     );
     setReady(isOpen());
-    registerServiceWorker().catch(() => {});
+    // The native apps ship the UI inside the app; there's no service worker to update.
+    if (!native) registerServiceWorker().catch(() => {});
     const off = onUpdate(setUpdateReady);
     return () => {
       off();
@@ -1518,6 +1520,7 @@ function App() {
   useEffect(() => {
     if (!ready) return;
     startAutoSync();
+    startUpdateChecks();
     runScheduledBackup().catch(() => {});
   }, [ready]);
   useEffect(() => {

@@ -2692,3 +2692,13 @@ h1:focus {
   border-radius: 8px;
   background: var(--surface-2, rgba(127, 127, 127, 0.12));
 }
+
+/* Commands to copy (native updates, verification). */
+.copy-command {
+  user-select: all;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface2);
+  overflow-x: auto;
+  white-space: pre;
+}
