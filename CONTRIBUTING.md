@@ -4,8 +4,9 @@ Thanks for helping. Bug reports, ideas, translations and pull requests are all w
 
 FashionablyQuick is in the middle of a rebuild: a shared Rust core (`crates/fq-core`) with thin
 apps on top of it (Tauri for desktop and Android, SwiftUI for iOS, a PWA for the web) and an
-optional end-to-end encrypted sync server. The previous server app is on the
-[`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy) branch for reference.
+optional end-to-end encrypted sync server. The previous server app is frozen on the
+[`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy) branch, and its code is still in
+this tree while it is ported (see the last rows of the layout table).
 
 ## Getting started
 
@@ -34,7 +35,8 @@ line under `## [Unreleased]` in `CHANGELOG.md` if users will notice the change.
 | `crates/fq-i18n` | Message catalogs and lookup, shared by every app |
 | `i18n/<locale>/` | Translations in [Fluent](https://projectfluent.org/) format |
 | `scripts/` | Dev and release scripts; see [scripts/README.md](scripts/README.md) |
-| `docs/` | Documentation and artwork |
+| `docs/` | Documentation and artwork (most `docs/*.md` still describe 0.1.0) |
+| `apps/`, `packages/contracts/`, `workers/`, `tests/*.test.js`, `deploy/` | The 0.1.0 Node server app, kept for porting; not built by CI |
 
 ## Translations
 

@@ -24,8 +24,9 @@ changes where your data lives:
 - **On-device photo processing.** Background removal and color picking never send a photo
   anywhere.
 
-The 0.1.0 server app is kept on the [`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy)
-branch (tag `v0.1.0-legacy`). 0.2.0 will include a one-time migration from an existing `closet`
+The 0.1.0 server app is frozen on the [`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy)
+branch (tag `v0.1.0-legacy`). Its code (`apps/`, `packages/`, `workers/`, `deploy/`, `Dockerfile`)
+is still in this tree while it is ported, and is removed piece by piece as the rebuild replaces it. 0.2.0 will include a one-time migration from an existing `closet`
 Docker volume and from JSON v0 exports.
 
 ## Planned platforms
