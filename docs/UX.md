@@ -4,9 +4,9 @@ Updated 2026-11-18. See UX_REVIEW.md for the full-app review and STATUS.md for v
 
 ## Design and navigation
 
-A compact tool with system fonts, restrained borders and clothing imagery as content. Black is default; Dark, Midnight, Forest and Light remain available. Theme/accent tokens apply to cards, inputs, dialogs and previews, with per-account persistence and admin login/default appearance in Settings → Appearance. No external font/CDN or decorative AI image dependency.
+A compact tool with system fonts, restrained borders and clothing imagery as content. Black is default; Match system, Dark, Midnight, Forest and Light remain available. Theme/accent tokens apply to cards, inputs, dialogs and previews, saved per device in Settings → Appearance. No external font/CDN or decorative AI image dependency.
 
-Workspaces are Closet, Today, Outfits, Inspiration and Settings, plus capability-gated Management. URL fragments preserve the current section on refresh/back/forward. Current navigation is exposed to assistive tech; a skip control and focused workspace heading support keyboard users. On narrow screens, a modal-style navigation drawer supports outside dismissal, Escape, focus containment and focus return. Changing sections closes it; expanding to desktop dismisses it.
+Workspaces are Closet, Today, Outfits, Inspiration and Settings. A command palette (Ctrl+K / ⌘K) reaches every section and common actions. URL fragments preserve the current section on refresh/back/forward. Current navigation is exposed to assistive tech; a skip control and focused workspace heading support keyboard users. On narrow screens, a modal-style navigation drawer supports outside dismissal, Escape, focus containment and focus return. Changing sections closes it; expanding to desktop dismisses it.
 
 ## Today
 
@@ -30,11 +30,11 @@ Use full available panel width for category choices, search, all 14 style chips 
 
 No remote search until Explore. Keep provider disclosure, attribution, source links, bounded pagination, broken-image fallback, retry and empty states. Show when filters changed since displayed results. External Pinterest/Openverse searches are explicit links. Results are not closet ownership, availability or fit claims.
 
-## Settings and Management
+## Settings
 
-Use native buttons with proper tablist/tab/tabpanel semantics, roving focus and arrows/Home/End. Settings: Appearance, Account, Data, Backups, Measurements. Management: Users & devices, Sharing, Management access, Add user; delegated managers see only their allowed Users & devices section. Preserve user search/pagination and a prominent selected target. Global appearance stays out of Management.
+Use native buttons with proper tablist/tab/tabpanel semantics, roving focus and arrows/Home/End. Settings: Appearance, Sync & devices, Data, Backups, Measurements, About. There are no accounts: the server operator's page (/admin) is separate and never shows closet contents.
 
-Personal security and device controls stay in Account. Registered devices mean browser sessions. Credential resets/MFA removal retain fresh-proof and confirmation rules. Data export/restore and deletion retain explicit scope, previews, revisions, typed DELETE and backup/history notices. Measurements are optional reference data.
+Sync & devices shows each paired device with its fingerprint; pairing compares fingerprints on both screens, and removing a device asks first and rotates the closet key. Conflicts are listed with plain choices (keep current, use the other, restore, keep deleted). Data export/restore and deletion retain explicit scope, previews, revisions, typed DELETE and backup/history notices. Measurements are optional reference data.
 
 ## Shared accessibility and state rules
 
@@ -44,6 +44,6 @@ Authentication failure must not discard a saved inventory. Revision conflicts re
 
 Item/outfit editors ask before discarding unsaved edits on explicit close/Escape; declining keeps the dialog and draft open. Busy saves block closing. This protects the mounted draft but is not durable autosave across browser reloads.
 
-Backups: collection actions first, then named cloud-copy cards with provider/configuration source, cached file dates, checked-at time, last upload attempt and Latest checked file badges (ties allowed). Unknown/unreachable copies never imply older content. Per-source backup/check/import and backup-all/check-all remain explicit. Administrator setup is shown only while adding/editing/viewing a destination; Docker disables edits. Imports focus a source-labeled preview with counts/conflicts and separate merge confirmation/cancel. No record mutation at preview. Closing/cancelling returns to the source action. Secrets clear on save/close, and destination credentials never appear to other accounts.
+Backups: download an encrypted file first (optional recovery passphrase with a strength meter), then restore with a preview (counts, identical, kept-as-is conflicts) and a separate confirmation; no record changes at preview. Automatic backups state when they run (while the app is open), how many are kept and the last result. Storage targets (WebDAV, HTTP PUT, S3-compatible) each have Test connection; their credentials stay on the device and are never shown again in full.
 
 Provider setup help is secondary expandable content on forms and cloud cards. Include numbered steps, official setup/permission/pricing links and precise limitations for each supported provider. Do not offer unsupported providers in the selector.

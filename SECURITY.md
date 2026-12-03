@@ -24,20 +24,19 @@ with 0.2.0.
 How the rebuilt app encrypts closets, keys, sync batches and backups, with exact byte formats and
 the known gaps: [docs/encryption.md](docs/encryption.md). It has not been independently audited.
 
-## Design goals
+## What the app does to stay safe
 
-These describe what the rebuild is built to do. Each one will be listed as done here only when it
-ships and has tests.
-
-- Your closet lives on your devices. No account is needed to use the app.
-- Sync and friend shares are end-to-end encrypted. A server operator manages invites, quotas and
-  devices but cannot read anyone's closet or photos.
-- Photo background removal and color picking run on the device. Photos are never sent to an
-  outside service. Inspiration search contacts Wikimedia Commons or Openverse only when you tap
-  Explore, and sends only the words and filters you typed.
+- Your closet lives on your devices, encrypted (XChaCha20-Poly1305); no account is needed.
+- Sync and friend shares are end-to-end encrypted. The relay server stores only ciphertext and
+  never holds a key that could open it. Removing a device rotates the closet's key.
+- Photo processing (background removal, colors) runs on the device. Inspiration search contacts
+  Wikimedia Commons or Openverse only when you tap Explore, and sends only what you typed.
 - No telemetry. Update checks send no personal data.
-- Releases are built by GitHub Actions; `SHA256SUMS` is signed with an OpenPGP release key, and
-  container images are signed with Sigstore cosign. The release key does not exist yet; its
-  fingerprint will be published here, in the README and in `docs/release-key.fingerprint` before
-  the first release.
+- The server keeps the operator password as an Argon2id hash and device tokens and invite codes
+  only as hashes, rate-limits sign-in, trusts proxy headers only from `TRUSTED_PROXIES`, and runs
+  as a non-root user in a distroless image with no shell.
+- Releases will be built only by GitHub Actions; container images are signed with Sigstore cosign
+  (keyless) with an SBOM and provenance. The OpenPGP release key for `SHA256SUMS` doesn't exist
+  yet; its fingerprint will be published here, in the README and in
+  `docs/release-key.fingerprint` before the first release.
 - Dependencies are kept up to date by Dependabot.

@@ -6,8 +6,10 @@
 //   crates/fq-core/tests/fixtures/v0-export.json   Settings > Data export (admin: all visible records)
 //   crates/fq-core/tests/fixtures/v0-collection.json.gz   Settings > Backups download (own records)
 //
-// Run from the repository root while the 0.1.0 code and node_modules are present:
-//   node tests/legacy/make-import-fixtures.mjs
+// The 0.1.0 code is no longer on main. To regenerate, check out the frozen snapshot, copy this
+// script in, install its dependencies and run it from that checkout's root:
+//   git worktree add ../fq-legacy v0.1.0-legacy && cd ../fq-legacy && npm ci
+//   node path/to/make-import-fixtures.mjs     (then copy crates/fq-core/tests/fixtures back)
 import { mkdtemp, mkdir, rm, cp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

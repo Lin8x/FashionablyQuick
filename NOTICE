@@ -11,3 +11,8 @@ describe compatibility.
 The download button artwork in docs/images (get-*.svg, store-*.svg) comes
 from OpenPacketLab (https://github.com/Lin8x/OpenPacketLab), Apache-2.0, by
 the same maintainer.
+
+The u2netp background-removal model (U²-Net, Apache-2.0) is included in builds of the web app and
+Docker image; attribution and license in third-party/u2net/. The web app also bundles
+onnxruntime-web (MIT, Microsoft), React (MIT), lucide-react icons (ISC) and aws4fetch (MIT), and
+the server and core use Rust crates under their own MIT, Apache-2.0 or BSD-style licenses.

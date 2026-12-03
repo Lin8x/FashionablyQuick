@@ -8,11 +8,11 @@ them instead of pretending to work.
 | --- | --- |
 | `./scripts/setup.sh` | Install the Rust components (rustfmt, clippy) and fetch dependencies |
 | `./scripts/doctor.sh` | Check the toolchain and commit signing; changes nothing |
-| `./scripts/dev.sh [core\|server]` | Rerun the core's tests on every change, or run the sync relay locally |
+| `./scripts/dev.sh [core\|server\|web]` | Rerun the core's tests on every change, run the sync relay, or run the web app with hot reload |
 | `./scripts/lint.sh` | `cargo fmt --check`, clippy with warnings as errors, `bash -n`, shellcheck, YAML |
 | `./scripts/format.sh` | Format Rust (and the scripts, if `shfmt` is installed) |
 | `./scripts/test.sh [name\|--watch]` | Rust tests (unit, integration, doc) and the script tests |
-| `./scripts/build.sh [core\|debug\|server]` | Build the workspace or the sync relay |
+| `./scripts/build.sh [core\|debug\|server\|web\|docker]` | Build the workspace, the sync relay, the web app (WebAssembly core + React, into `web/dist`) or the container image |
 | `./scripts/check.sh` | Everything CI checks: lint, test, build |
 | `./scripts/version.sh [x.y.z]` | Show or set the version (`Cargo.toml`, the one source of truth) |
 | `./scripts/status.sh [--no-fetch]` | This checkout, main on GitHub, the latest release and its files, PRs, CI |

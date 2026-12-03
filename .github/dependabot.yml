@@ -4,6 +4,15 @@ updates:
     directory: /
     schedule: { interval: monthly }
     commit-message: { prefix: "build(deps)" }
+    ignore:
+      # Must match the wasm-bindgen CLI pinned in scripts/build.sh, CI and the Dockerfile.
+      - dependency-name: wasm-bindgen
+    groups:
+      all: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    commit-message: { prefix: "build(deps)" }
     groups:
       all: { patterns: ["*"] }
   - package-ecosystem: github-actions
@@ -12,3 +21,7 @@ updates:
     commit-message: { prefix: "ci(deps)" }
     groups:
       all: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: "build(deps)" }

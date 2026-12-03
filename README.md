@@ -5,52 +5,72 @@
 <p align="center">A private wardrobe and cosmetics app: catalogue what you own, compose outfits and choose what to wear.</p>
 
 > [!IMPORTANT]
-> FashionablyQuick is being rebuilt as a local-first app, and **nothing is released yet**. The
-> first release will be 0.2.0. There are no downloads, store listings or container images until
-> then; the buttons below appear only when each one is real.
+> FashionablyQuick 0.2.0 is in development and **nothing is released yet**: no downloads, store
+> listings or published container images. You can build and run it from this source today.
 
-## What's changing
+## What it does
 
-The first version (unreleased 0.1.0) was a self-hosted server with accounts, and the server could
-see every photo. The rebuild keeps the closet, outfit generation, palette rules and interface, and
-changes where your data lives:
+- **Closet.** Clothing, footwear, accessories and cosmetics with photos, colors, styles, tags,
+  sizes and availability. Backgrounds are removed on your device; colors come from the garment,
+  never the background.
+- **Today.** Outfit suggestions from what's available, with layers, piece counts, five cohesion
+  levels and palette directions. Strict by default; "allow closest match" explains any shortfall.
+- **Outfits** on a simple silhouette, **wear history**, optional **measurements**, and
+  **Inspiration** from Wikimedia Commons and Openverse (only when you tap Explore).
 
-- **Local-first.** Your closet lives on your devices and works offline, with no account.
-- **One core, every platform.** A shared Rust core runs the data model, storage, outfit search,
-  sync and encryption for desktop (Windows, macOS, Linux), Android, iOS and the web.
-- **End-to-end encrypted sync and sharing.** An optional self-hosted server relays encrypted
-  changes between your devices and read-only shares with friends. The server operator manages
-  invites, quotas and devices but cannot read closets.
-- **On-device photo processing.** Background removal and color picking never send a photo
-  anywhere.
+## How it keeps your closet yours
 
-The 0.1.0 server app is frozen on the [`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy)
-branch (tag `v0.1.0-legacy`). Its code (`apps/`, `packages/`, `workers/`, `deploy/`, `Dockerfile`)
-is still in this tree while it is ported, and is removed piece by piece as the rebuild replaces it. 0.2.0 will include a one-time migration from an existing `closet`
-Docker volume and from JSON v0 exports.
+- **Local-first, no account.** Your closet lives on your device, encrypted, and works offline.
+- **End-to-end encrypted sync** between your devices through a server you run (or one you're
+  invited to). The server stores only ciphertext; its operator manages invites, quotas and
+  devices but can't read closets. Removing a device replaces the closet's key.
+- **Read-only friend shares**, encrypted for your friend's devices, revocable.
+- **Encrypted backups** to a file, to the browser's private storage on a schedule, or to your own
+  WebDAV, HTTP or S3-compatible storage.
 
-## Planned platforms
+Details: [docs/encryption.md](docs/encryption.md). It hasn't been independently audited.
 
-| Platform | Planned minimum |
-| --- | --- |
-| Windows | 10 |
-| macOS | 12 |
-| Linux | Current Ubuntu LTS and Fedora |
-| Android | 8.0 (API 26) |
-| iOS / iPadOS | 17 (0.3.0) |
-| Web | Current browsers, installable as a PWA |
-| Server | Docker (amd64, arm64) |
+## Run it
 
-## Development
+**Web app and sync server (Docker):**
+
+```sh
+docker compose up -d --build
+```
+
+Then open <http://localhost:3000>. For a server behind HTTPS, NAS templates, the operator page and
+moving from 0.1.0, see [docs/self-hosting.md](docs/self-hosting.md).
+
+**From source:**
 
 ```sh
 ./scripts/setup.sh
-./scripts/doctor.sh
-./scripts/test.sh
+./scripts/build.sh web        # needs Node 22 and clang (or Docker)
+./scripts/dev.sh server       # http://127.0.0.1:3000
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [scripts/README.md](scripts/README.md).
+## Where it's going
+
+| Platform | State |
+| --- | --- |
+| Web app (installable, offline) | Working, in development |
+| Sync server (Docker, amd64 and arm64) | Working, in development |
+| Windows, macOS, Linux desktop apps | Planned for 0.2.0 |
+| Android | Planned for 0.2.0 |
+| iPhone and iPad (SwiftUI) | Planned for 0.3.0 |
+
+Planned minimums: Windows 10, macOS 12, current Ubuntu LTS and Fedora, Android 8.0, iOS 17.
+
+The unreleased 0.1.0 server app is frozen on the
+[`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy) branch (tag `v0.1.0-legacy`). Its
+closets move over through the server's one-time `/migrate` page or a JSON export.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [scripts/README.md](scripts/README.md) and
+[docs/](docs/README.md).
 
 ## License
 
-[Apache-2.0](LICENSE). Security reports: see [SECURITY.md](SECURITY.md).
+[Apache-2.0](LICENSE). Third-party notices: [NOTICE](NOTICE). Security reports:
+[SECURITY.md](SECURITY.md).

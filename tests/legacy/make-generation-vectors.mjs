@@ -1,8 +1,8 @@
 // Records results from the 0.1.0 outfit generator (packages/contracts/domain.js) so the Rust
-// port in crates/fq-core can be checked against it. Run from the repository root while the
-// 0.1.0 code and its node_modules are present:
+// port in crates/fq-core can be checked against it. The 0.1.0 code is no longer on main; run it
+// from a checkout of the frozen snapshot (git worktree add ../fq-legacy v0.1.0-legacy, npm ci):
 //
-//   node tests/legacy/make-generation-vectors.mjs > crates/fq-core/tests/vectors/generation-0.1.0.json
+//   node path/to/make-generation-vectors.mjs > crates/fq-core/tests/vectors/generation-0.1.0.json
 //
 // Cases are generated from a fixed seed, so the output is reproducible.
 import { generate, itemSchema, categories, styles } from "../../packages/contracts/domain.js";
