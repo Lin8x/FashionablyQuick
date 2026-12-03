@@ -6,7 +6,7 @@ members = ["crates/fq-core", "crates/fq-i18n"]
 # The one place the app version is set. scripts/version.sh reads it; scripts/release.sh bumps it.
 version = "0.2.0-dev"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 license = "Apache-2.0"
 repository = "https://github.com/Lin8x/FashionablyQuick"
 authors = ["Lin8x <lin8x.github@gmail.com>"]
@@ -27,3 +27,8 @@ all = { level = "warn", priority = -1 }
 lto = true
 codegen-units = 1
 strip = true
+
+# Dependencies (crypto, Argon2, SQLite, zstd) are built optimized even in debug and test builds,
+# so tests with real Argon2id parameters finish in seconds.
+[profile.dev.package."*"]
+opt-level = 3

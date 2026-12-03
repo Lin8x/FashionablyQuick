@@ -2,9 +2,9 @@
 //!
 //! Every app (desktop, Android, iOS, web) and the sync server use this crate for the data model,
 //! encrypted storage, outfit generation, sync and crypto, so the rules exist in one place.
-//!
-//! This is the phase 1 skeleton: it only carries the app's identity. The product rules are ported
-//! from the 0.1.0 app (the `legacy` branch) in phase 2.
+
+pub mod crypto;
+pub mod keystore;
 
 /// Reverse-DNS application ID used by every platform build.
 pub const APP_ID: &str = "io.github.lin8x.fashionablyquick";
