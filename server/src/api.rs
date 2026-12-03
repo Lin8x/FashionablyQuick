@@ -20,7 +20,7 @@ use std::sync::Arc;
 /// Message kinds a closet's devices exchange.
 pub const MESSAGE_KINDS: &[&str] = &["batch", "keys"];
 /// Kinds a device may drop in another device's mailbox.
-pub const MAILBOX_KINDS: &[&str] = &["share-key", "share-revoke"];
+pub const MAILBOX_KINDS: &[&str] = &["device-invite", "share-key", "share-revoke"];
 /// Largest mailbox message.
 pub const MAX_MAILBOX_BYTES: usize = 64 * 1024;
 /// Most waiting mailbox messages per device.

@@ -8,8 +8,9 @@
 
 use super::{CryptoError, SecretKey, envelope, random_array};
 use argon2::{Algorithm, Argon2, Params, Version};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use unicode_normalization::UnicodeNormalization;
+use web_time::Instant;
 use zeroize::Zeroizing;
 
 /// Minimum memory for new derivations: 256 MiB, in KiB.

@@ -35,9 +35,11 @@ unicode-normalization = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
-zstd = { version = "0.14", default-features = false }
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 hex = "0.4"
 thiserror = "2"
+# std::time on native targets; the browser clock in WebAssembly.
+web-time = "1"
 base64 = "0.23"
 # Reads gzip-compressed JSON v0 collection backups from 0.1.0 (pure-Rust backend).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
@@ -51,3 +53,8 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+# In the browser, randomness comes from the Web Crypto API.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+uuid = { version = "1", features = ["v4", "v7", "serde", "js"] }

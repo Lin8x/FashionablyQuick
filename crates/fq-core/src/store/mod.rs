@@ -39,8 +39,8 @@ use std::sync::Arc;
 pub type TimeSource = Arc<dyn Fn() -> u64 + Send + Sync>;
 
 fn system_time() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
@@ -158,6 +158,12 @@ pub struct Replica {
 
 const DB: &str = "closet.db";
 
+/// The SQLite VFS used in the browser: SQLite's OPFS "sync access handle pool", installed by the
+/// web app before any replica is opened.
+#[cfg(target_arch = "wasm32")]
+pub const BROWSER_VFS: &str = "opfs-sahpool";
+
+#[cfg(not(target_arch = "wasm32"))]
 fn open_conn(dir: &Path) -> Result<Connection, StoreError> {
     std::fs::create_dir_all(dir.join("media"))?;
     let mut conn = Connection::open(dir.join(DB))?;
@@ -170,6 +176,39 @@ fn open_conn(dir: &Path) -> Result<Connection, StoreError> {
     }
     migrations::migrate(&mut conn)?;
     Ok(conn)
+}
+
+/// In the browser, `dir` names the replica inside the origin's private file system (OPFS).
+#[cfg(target_arch = "wasm32")]
+fn open_conn(dir: &Path) -> Result<Connection, StoreError> {
+    use rusqlite::OpenFlags;
+    let path = format!("/{}/{DB}", dir.display());
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_CREATE
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let mut conn = Connection::open_with_flags_and_vfs(path, flags, BROWSER_VFS)?;
+    // The pool VFS has no shared-memory WAL; rollback journal it is.
+    conn.execute_batch(
+        "PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;",
+    )?;
+    migrations::migrate(&mut conn)?;
+    Ok(conn)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn db_exists(dir: &Path) -> bool {
+    dir.join(DB).exists()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn db_exists(dir: &Path) -> bool {
+    use rusqlite::OpenFlags;
+    Connection::open_with_flags_and_vfs(
+        format!("/{}/{DB}", dir.display()),
+        OpenFlags::SQLITE_OPEN_READ_WRITE,
+        BROWSER_VFS,
+    )
+    .is_ok()
 }
 
 fn meta_get(conn: &Connection, key: &str) -> Result<Option<Vec<u8>>, StoreError> {
@@ -301,7 +340,7 @@ impl Replica {
 
     /// Opens an existing closet. Fails with a crypto error if `master` is the wrong key.
     pub fn open(dir: &Path, master: &SecretKey) -> Result<Self, StoreError> {
-        if !dir.join(DB).exists() {
+        if !db_exists(dir) {
             return Err(StoreError::Setup("no closet in this folder"));
         }
         let conn = open_conn(dir)?;
@@ -1263,8 +1302,71 @@ impl Replica {
 
     // ------------------------------------------------------------------ photos
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn photo_path(&self, id: &str) -> PathBuf {
         self.dir.join("media").join(format!("{id}.fqp"))
+    }
+
+    /// Writes an encrypted photo: a file on devices with a file system, a database row in the
+    /// browser.
+    fn write_sealed_photo(&self, id: &str, sealed: &[u8]) -> Result<(), StoreError> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            write_atomic(&self.photo_path(id), sealed)?;
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.conn.execute(
+                "INSERT INTO media_blobs(id, data) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+                params![id, sealed],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn read_sealed_photo(&self, id: &str) -> Result<Vec<u8>, StoreError> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Ok(std::fs::read(self.photo_path(id))?)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Ok(self
+                .conn
+                .query_row("SELECT data FROM media_blobs WHERE id = ?", [id], |r| {
+                    r.get(0)
+                })?)
+        }
+    }
+
+    /// The encrypted bytes of a photo, as stored (for uploading to the relay).
+    pub fn sealed_photo(&self, id: &str) -> Result<Vec<u8>, StoreError> {
+        self.read_sealed_photo(id)
+    }
+
+    /// Stores an encrypted photo received from the relay. It is checked by decrypting it before
+    /// it is kept.
+    pub fn put_sealed_photo(
+        &mut self,
+        id: &str,
+        item_id: &str,
+        variant: &str,
+        sealed: &[u8],
+    ) -> Result<(), StoreError> {
+        uuid::Uuid::parse_str(id).map_err(|_| StoreError::Setup("photo IDs are UUIDs"))?;
+        let plain = self.keys.open_photo(id, sealed)?;
+        self.write_sealed_photo(id, sealed)?;
+        self.conn.execute(
+            "INSERT OR REPLACE INTO photos(id,item_id,variant,sha256,bytes) VALUES(?,?,?,?,?)",
+            params![
+                id,
+                item_id,
+                variant,
+                hex::encode(sha2_digest(&plain)),
+                plain.len() as i64
+            ],
+        )?;
+        Ok(())
     }
 
     /// Stores a photo for an item, encrypted under its own key. `variant` is `original` or
@@ -1282,7 +1384,7 @@ impl Replica {
         }
         let id = crate::domain::new_id();
         let sealed = self.keys.seal_photo(&id, bytes)?;
-        write_atomic(&self.photo_path(&id), &sealed)?;
+        self.write_sealed_photo(&id, &sealed)?;
         self.conn.execute(
             "INSERT INTO photos(id,item_id,variant,sha256,bytes) VALUES(?,?,?,?,?)",
             params![
@@ -1306,7 +1408,7 @@ impl Replica {
     ) -> Result<(), StoreError> {
         uuid::Uuid::parse_str(id).map_err(|_| StoreError::Setup("photo IDs are UUIDs"))?;
         let sealed = self.keys.seal_photo(id, bytes)?;
-        write_atomic(&self.photo_path(id), &sealed)?;
+        self.write_sealed_photo(id, &sealed)?;
         self.conn.execute(
             "INSERT OR REPLACE INTO photos(id,item_id,variant,sha256,bytes) VALUES(?,?,?,?,?)",
             params![
@@ -1327,9 +1429,7 @@ impl Replica {
             .query_row("SELECT sha256 FROM photos WHERE id=?", [id], |r| r.get(0))
             .optional()?
             .ok_or(StoreError::NotFound)?;
-        let bytes = self
-            .keys
-            .open_photo(id, &std::fs::read(self.photo_path(id))?)?;
+        let bytes = self.keys.open_photo(id, &self.read_sealed_photo(id)?)?;
         if hex::encode(sha2_digest(&bytes)) != want {
             return Err(StoreError::Damaged("photo checksum"));
         }
@@ -1353,6 +1453,7 @@ fn sha2_digest(b: &[u8]) -> Vec<u8> {
 }
 
 /// Writes a file so it's either fully there or not at all: temporary file, fsync, rename.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let tmp = path.with_extension(format!("tmp-{}", uuid::Uuid::new_v4()));

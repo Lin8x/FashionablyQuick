@@ -53,8 +53,7 @@ pub fn seal(
         return Err(BatchError::Invalid("too many ops"));
     }
     let json = serde_json::to_vec(ops).map_err(|_| BatchError::Invalid("encoding"))?;
-    let compressed =
-        zstd::bulk::compress(&json, 3).map_err(|_| BatchError::Invalid("compression"))?;
+    let compressed = crate::compress::compress(&json);
     let body = envelope::seal(key, &context(collection), &compressed)?;
     let signed = [&context(collection)[..], &body].concat();
     let sig = sender.sign("sync-batch", &signed)?.to_bytes();
@@ -94,7 +93,7 @@ pub fn open_with(
         &sig,
     )?;
     let compressed = envelope::open(ring.for_envelope(body)?, &context(collection), body)?;
-    let json = zstd::bulk::decompress(&compressed, MAX_PLAINTEXT)
+    let json = crate::compress::decompress(&compressed, MAX_PLAINTEXT)
         .map_err(|_| BatchError::Invalid("decompression"))?;
     let ops: Vec<Op> =
         serde_json::from_slice(&json).map_err(|_| BatchError::Invalid("decoding"))?;

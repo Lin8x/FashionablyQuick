@@ -4,6 +4,7 @@
 //! encrypted storage, outfit generation, sync and crypto, so the rules exist in one place.
 
 pub mod backup;
+pub mod compress;
 pub mod crypto;
 pub mod domain;
 pub mod import;

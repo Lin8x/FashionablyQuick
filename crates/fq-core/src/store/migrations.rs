@@ -40,6 +40,10 @@ pub const MIGRATIONS: &[&str] = &[
         created_ms INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0) STRICT;
     CREATE TABLE received_shares(share_id TEXT PRIMARY KEY, data BLOB NOT NULL) STRICT;
     "#,
+    // 3: encrypted photos stored in the database where there is no file system (the browser).
+    r#"
+    CREATE TABLE media_blobs(id TEXT PRIMARY KEY, data BLOB NOT NULL) STRICT;
+    "#,
 ];
 
 /// Why the schema couldn't be brought up to date.

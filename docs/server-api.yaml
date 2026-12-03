@@ -52,7 +52,7 @@ components:
       properties:
         seq: { type: integer }
         sender: { type: string }
-        kind: { type: string, enum: [batch, keys, share-key, share-revoke] }
+        kind: { type: string, enum: [batch, keys, device-invite, share-key, share-revoke] }
         body: { type: string, contentEncoding: base64 }
         created: { type: integer }
   parameters:
@@ -227,7 +227,7 @@ paths:
         "200": { description: Messages, content: { application/json: { schema: { type: object, properties: { messages: { type: array, items: { $ref: "#/components/schemas/Message" } } } } } } }
   /v1/mailbox/{id}:
     post:
-      summary: Leave a share invitation or revocation for device {id}
+      summary: Leave a device invitation, share invitation or share revocation for device {id}
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { $ref: "#/components/parameters/Kind" }

@@ -190,8 +190,7 @@ pub fn seal(
         header.extend_from_slice(&data);
     }
     let plain = container(snapshot, created_ms)?;
-    let compressed =
-        zstd::bulk::compress(&plain, 3).map_err(|_| BackupError::Invalid("compression"))?;
+    let compressed = crate::compress::compress(&plain);
     let body = envelope::seal(&file_key, &body_context(&header), &compressed)?;
     Ok([header, body].concat())
 }
@@ -338,7 +337,7 @@ pub fn open(bytes: &[u8], unlock: Unlock<'_>) -> Result<(Snapshot, u64), BackupE
     let p = parse(bytes)?;
     let key = file_key(&p, &unlock)?;
     let compressed = envelope::open(&key, &body_context(p.header), p.body)?;
-    let plain = zstd::bulk::decompress(&compressed, MAX_PLAINTEXT)
+    let plain = crate::compress::decompress(&compressed, MAX_PLAINTEXT)
         .map_err(|_| BackupError::Invalid("decompression"))?;
     read_container(&plain)
 }
