@@ -322,3 +322,26 @@ pub async fn revoke_device(
     })
     .await
 }
+
+/// `GET /v1/devices/{id}/public`: any registered device's public identity (public keys aren't
+/// secret), so a friend can check who sent a share invitation.
+pub async fn device_public(
+    State(s): State<Arc<AppState>>,
+    _me: AuthDevice,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResult<Json<serde_json::Value>> {
+    s.with_db(move |c| {
+        let public: Vec<u8> = c
+            .query_row(
+                "SELECT public FROM devices WHERE id = ? AND revoked = 0",
+                [&id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or_else(ApiError::not_found)?;
+        Ok(Json(
+            serde_json::json!({ "device": id, "public": B64.encode(public) }),
+        ))
+    })
+    .await
+}

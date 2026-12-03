@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // The command palette (Ctrl+K or ⌘K): jump anywhere or run a command by typing.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
@@ -38,17 +39,17 @@ export function CommandPalette({ commands }: { commands: Command[] }) {
     setTimeout(c.run, 0);
   };
   return (
-    <dialog ref={dialog} className="command-palette" aria-label="Command palette" onClose={() => setOpen(false)}>
+    <dialog ref={dialog} className="command-palette" aria-label={t("palette-command-palette")} onClose={() => setOpen(false)}>
       <div className="command-input">
         <Search size={16} aria-hidden="true" />
         <input
           autoFocus
-          aria-label="Type a command"
+          aria-label={t("palette-type-a-command")}
           role="combobox"
           aria-expanded="true"
           aria-controls="command-list"
           aria-activedescendant={matches[index] ? "command-" + matches[index].id : undefined}
-          placeholder="Type a command or page…"
+          placeholder={t("palette-type-a-command-or-page")}
           value={query}
           onChange={(e) => (setQuery(e.target.value), setIndex(0))}
           onKeyDown={(e) => {
@@ -65,7 +66,7 @@ export function CommandPalette({ commands }: { commands: Command[] }) {
             {c.hint && <kbd>{c.hint}</kbd>}
           </li>
         ))}
-        {matches.length === 0 && <li className="muted">No matching command.</li>}
+        {matches.length === 0 && <li className="muted">{t("palette-no-matching-command")}</li>}
       </ul>
     </dialog>
   );

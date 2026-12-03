@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // On-device photo processing: normalizes uploads, removes backgrounds with the u2netp model in
 // onnxruntime-web, and estimates garment colors from the isolated foreground. Nothing leaves
 // the device. Ported from the 0.1.0 Python worker (workers/images/process.py).
@@ -54,9 +55,9 @@ function canvas(w: number, h: number) {
 /** Decodes an upload, limits it to 2048 px on its longest side and re-encodes it as PNG. That
  * also drops location and other metadata. */
 export async function normalize(file: Blob): Promise<Uint8Array> {
-  if (file.size > 12 * 1024 * 1024) throw new Error("Choose photos up to 12 MB each.");
+  if (file.size > 12 * 1024 * 1024) throw new Error(t("processing-choose-photos-up-to-12"));
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
-    throw new Error("That file isn't a JPEG, PNG or WebP image this browser can read.");
+    throw new Error(t("processing-that-file-isn-t-a"));
   });
   const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale)),
@@ -70,7 +71,7 @@ export async function normalize(file: Blob): Promise<Uint8Array> {
 /** Removes the background of a PNG. Returns the cut-out PNG (cropped to the garment). */
 export async function removeBackground(png: Uint8Array): Promise<Uint8Array> {
   const s = await modelSession();
-  if (!s) throw new Error("Background removal isn't available on this server.");
+  if (!s) throw new Error(t("api-background-removal-isn-t-available"));
   const ort = await import("onnxruntime-web/wasm");
   const bitmap = await createImageBitmap(new Blob([view(png)], { type: "image/png" }));
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -97,7 +98,7 @@ export async function removeBackground(png: Uint8Array): Promise<Uint8Array> {
     lo = Math.min(lo, pred[i]);
     hi = Math.max(hi, pred[i]);
   }
-  if (hi - lo < 1e-6) throw new Error("No usable foreground was found in this photo.");
+  if (hi - lo < 1e-6) throw new Error(t("processing-no-usable-foreground-was-found"));
   const mask = canvas(320, 320);
   const m = mask.g.createImageData(320, 320);
   for (let i = 0; i < 320 * 320; i++) {
@@ -123,7 +124,7 @@ export async function removeBackground(png: Uint8Array): Promise<Uint8Array> {
         x1 = Math.max(x1, x);
         y1 = Math.max(y1, y);
       }
-  if (x1 < 0) throw new Error("No foreground was found in this photo.");
+  if (x1 < 0) throw new Error(t("processing-no-foreground-was-found-in"));
   const crop = canvas(x1 - x0 + 1, y1 - y0 + 1);
   crop.g.drawImage(full.c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, x1 - x0 + 1, y1 - y0 + 1);
   return new Uint8Array(await (await crop.c.convertToBlob({ type: "image/png" })).arrayBuffer());

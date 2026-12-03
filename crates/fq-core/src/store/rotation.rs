@@ -37,7 +37,8 @@ struct Payload {
 pub struct Outgoing {
     /// Message ID.
     pub id: String,
-    /// `keys` (key update), `share` (share package) or `share-key` (share invitation).
+    /// `keys` (key update), `share-key:<friend device>` (share invitation), `share:<share id>`
+    /// (share package) or `share-revoke:<share id>` (revocation notice).
     pub kind: String,
     /// The bytes to upload.
     pub body: Vec<u8>,

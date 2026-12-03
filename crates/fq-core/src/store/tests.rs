@@ -846,7 +846,7 @@ fn invites(from: &Dev) -> Vec<Vec<u8>> {
         .outgoing()
         .unwrap()
         .into_iter()
-        .filter(|m| m.kind == "share-key")
+        .filter(|m| m.kind.starts_with("share-key:"))
         .map(|m| m.body)
         .collect()
 }
@@ -856,7 +856,7 @@ fn latest_package(from: &Dev) -> Vec<u8> {
         .outgoing()
         .unwrap()
         .into_iter()
-        .rfind(|m| m.kind == "share")
+        .rfind(|m| m.kind.starts_with("share:"))
         .unwrap()
         .body
 }
@@ -1037,7 +1037,7 @@ fn revoked_shares_are_deleted_on_the_friends_side() {
         .outgoing()
         .unwrap()
         .into_iter()
-        .find(|m| m.kind == "share-revoke")
+        .find(|m| m.kind.starts_with("share-revoke:"))
         .unwrap()
         .body;
     let mut forged = notice.clone();

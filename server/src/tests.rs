@@ -545,7 +545,7 @@ async fn friend_shares_through_the_relay() {
         .unwrap();
     for m in me.outgoing().unwrap() {
         match m.kind.as_str() {
-            "share-key" => {
+            k if k.starts_with("share-key:") => {
                 let path = format!("/v1/mailbox/{}", friend.device_id());
                 assert_eq!(
                     s.raw(
@@ -560,7 +560,7 @@ async fn friend_shares_through_the_relay() {
                     StatusCode::NO_CONTENT
                 );
             }
-            "share" => {
+            k if k.starts_with("share:") => {
                 let path = format!("/v1/shares/{share}");
                 let readers = friend.device_id().to_string();
                 assert_eq!(

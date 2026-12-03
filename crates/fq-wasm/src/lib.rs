@@ -472,6 +472,115 @@ pub mod api {
             self.replica.invite(&p, name).map_err(err)
         }
 
+        /// Creates a read-only share. `scope_json` is `{"type":"everything"}` or
+        /// `{"type":"selected","items":[...],"outfits":[...]}`; `friends_json` lists base64 public
+        /// identities (sharing codes) of the friend's devices. Returns the share ID.
+        pub fn create_share(
+            &mut self,
+            name: &str,
+            scope_json: &str,
+            friends_json: &str,
+        ) -> JsResult<String> {
+            use base64::Engine as _;
+            let scope: fq_core::store::ShareScope =
+                serde_json::from_str(scope_json).map_err(err)?;
+            let codes: Vec<String> = serde_json::from_str(friends_json).map_err(err)?;
+            let mut friends = Vec::new();
+            for c in codes {
+                let raw = base64::engine::general_purpose::STANDARD
+                    .decode(c.trim())
+                    .map_err(|_| "That sharing code isn't valid.".to_string())?;
+                friends.push(
+                    fq_core::crypto::identity::PublicIdentity::from_bytes(&raw)
+                        .map_err(|_| "That sharing code isn't valid.".to_string())?,
+                );
+            }
+            self.replica
+                .create_share(name, scope, &friends)
+                .map_err(err)
+        }
+
+        /// Shares this closet gives, as JSON.
+        pub fn shares(&self) -> JsResult<String> {
+            let list: Vec<Value> = self
+                .replica
+                .shares()
+                .map_err(err)?
+                .into_iter()
+                .map(|s| serde_json::json!({
+                    "id": s.id, "name": s.name, "scope": s.scope, "revoked": s.revoked,
+                    "friends": s.friend_devices.iter().map(|p| serde_json::json!({ "device": fq_core::sync::batch::device_id(p), "fingerprint": p.fingerprint() })).collect::<Vec<_>>(),
+                }))
+                .collect();
+            to_json(&list)
+        }
+
+        /// Queues a fresh package for a share.
+        pub fn publish_share(&mut self, id: &str) -> JsResult<()> {
+            self.replica.publish_share(id).map_err(err)
+        }
+
+        /// Revokes a share.
+        pub fn revoke_share(&mut self, id: &str) -> JsResult<()> {
+            self.replica.revoke_share(id).map_err(err)
+        }
+
+        /// Accepts a share invitation from the owner's device (public identity bytes).
+        pub fn accept_share(&mut self, owner_public: &[u8], invitation: &[u8]) -> JsResult<String> {
+            let p =
+                fq_core::crypto::identity::PublicIdentity::from_bytes(owner_public).map_err(err)?;
+            self.replica.accept_share(&p, invitation).map_err(err)
+        }
+
+        /// Shares received from friends, as JSON.
+        pub fn shared_with_me(&self) -> JsResult<String> {
+            let list: Vec<Value> = self
+                .replica
+                .shared_with_me()
+                .map_err(err)?
+                .into_iter()
+                .map(|s| serde_json::json!({ "id": s.id, "name": s.name, "sequence": s.sequence }))
+                .collect();
+            to_json(&list)
+        }
+
+        /// Takes in a share package; returns item and outfit counts as JSON.
+        pub fn receive_share_package(&mut self, bytes: &[u8]) -> JsResult<String> {
+            let s = self.replica.receive_share_package(bytes).map_err(err)?;
+            to_json(&serde_json::json!({ "items": s.items.len(), "outfits": s.outfits.len() }))
+        }
+
+        /// Takes in a revocation; returns whether a share was removed.
+        pub fn receive_share_revocation(&mut self, bytes: &[u8]) -> JsResult<bool> {
+            self.replica.receive_share_revocation(bytes).map_err(err)
+        }
+
+        /// The latest copy of a received share (items, outfits, photo list) as JSON.
+        pub fn shared_snapshot(&self, id: &str) -> JsResult<String> {
+            match self.replica.shared_snapshot(id).map_err(err)? {
+                None => Ok("null".into()),
+                Some(s) => to_json(&serde_json::json!({
+                    "items": s.items,
+                    "outfits": s.outfits,
+                    "photos": s.photos.iter().map(|p| serde_json::json!({ "id": p.id, "itemId": p.item_id, "variant": p.variant })).collect::<Vec<_>>(),
+                })),
+            }
+        }
+
+        /// A photo from a received share.
+        pub fn shared_photo(&self, share_id: &str, photo_id: &str) -> JsResult<Vec<u8>> {
+            let s = self
+                .replica
+                .shared_snapshot(share_id)
+                .map_err(err)?
+                .ok_or("That share is gone.")?;
+            s.photos
+                .into_iter()
+                .find(|p| p.id == photo_id)
+                .map(|p| p.bytes)
+                .ok_or_else(|| "That photo isn't in the share.".to_string())
+        }
+
         /// Removes a device and rotates the closet key.
         pub fn revoke_device(&mut self, id: &str) -> JsResult<()> {
             self.replica.revoke_device(id).map_err(err)
@@ -486,6 +595,13 @@ mod bindings {
 
     fn js(e: String) -> JsValue {
         JsValue::from_str(&e)
+    }
+
+    fn js_sys_b64(s: &str) -> Result<Vec<u8>, JsValue> {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD
+            .decode(s.trim())
+            .map_err(|_| JsValue::from_str("not base64"))
     }
 
     /// Installs the OPFS storage backend. Call once in the worker before opening a closet.
@@ -645,6 +761,22 @@ mod bindings {
                 "devices" => s(x.devices()),
                 "invite" => bin(x.invite(&by, &a_)),
                 "revokeDevice" => u(x.revoke_device(&a_)),
+                "createShare" => s(x.create_share(&a_, &b_, &c_)),
+                "shares" => s(x.shares()),
+                "publishShare" => u(x.publish_share(&a_)),
+                "revokeShare" => u(x.revoke_share(&a_)),
+                "acceptShareWith" => {
+                    let owner = js_sys_b64(&a_)?;
+                    s(x.accept_share(&owner, &by))
+                }
+                "sharedWithMe" => s(x.shared_with_me()),
+                "receiveSharePackage" => s(x.receive_share_package(&by)),
+                "receiveShareRevocation" => x
+                    .receive_share_revocation(&by)
+                    .map(JsValue::from_bool)
+                    .map_err(js),
+                "sharedSnapshot" => s(x.shared_snapshot(&a_)),
+                "sharedPhoto" => bin(x.shared_photo(&a_, &b_)),
                 other => Err(JsValue::from_str(&format!("unknown method {other}"))),
             }
         }
@@ -714,6 +846,60 @@ mod tests {
             .unwrap();
         assert!(r.contains("\"applied\""), "{r}");
         assert!(b.items().unwrap().contains("Coat"));
+        let _ = (std::fs::remove_dir_all(d1), std::fs::remove_dir_all(d2));
+    }
+
+    #[test]
+    fn friends_share_through_the_json_api() {
+        use base64::Engine as _;
+        let (d1, d2) = (tempfile_dir(), tempfile_dir());
+        let mut me = Closet::create(d1.to_str().unwrap(), &new_master().unwrap(), "me").unwrap();
+        let mut friend =
+            Closet::create(d2.to_str().unwrap(), &new_master().unwrap(), "friend").unwrap();
+        me.put_item(r#"{"id":"7d3f1b0a-9c55-4a51-9f0e-5c2a1d7b8e11","name":"Coat"}"#)
+            .unwrap();
+        let bytes =
+            |v: &serde_json::Value| -> Vec<u8> { serde_json::from_value(v.clone()).unwrap() };
+        let fid: serde_json::Value = serde_json::from_str(&friend.identity().unwrap()).unwrap();
+        let code = base64::engine::general_purpose::STANDARD.encode(bytes(&fid["public"]));
+        let id = me
+            .create_share(
+                "For you",
+                r#"{"type":"everything"}"#,
+                &serde_json::to_string(&[code]).unwrap(),
+            )
+            .unwrap();
+        assert!(me.shares().unwrap().contains("For you"));
+        let out: serde_json::Value = serde_json::from_str(&me.outgoing().unwrap()).unwrap();
+        let find = |p: &str| {
+            out.as_array()
+                .unwrap()
+                .iter()
+                .find(|m| m["kind"].as_str().unwrap().starts_with(p))
+                .unwrap()
+                .clone()
+        };
+        let invite = find("share-key:");
+        assert_eq!(
+            invite["kind"],
+            format!("share-key:{}", fid["device"].as_str().unwrap())
+        );
+        let mid: serde_json::Value = serde_json::from_str(&me.identity().unwrap()).unwrap();
+        assert_eq!(
+            friend
+                .accept_share(&bytes(&mid["public"]), &bytes(&invite["body"]))
+                .unwrap(),
+            id
+        );
+        let r = friend
+            .receive_share_package(&bytes(&find("share:")["body"]))
+            .unwrap();
+        assert!(r.contains("\"items\":1"));
+        assert!(friend.shared_snapshot(&id).unwrap().contains("Coat"));
+        assert!(
+            me.create_share("x", r#"{"type":"everything"}"#, r#"["not a code"]"#)
+                .is_err()
+        );
         let _ = (std::fs::remove_dir_all(d1), std::fs::remove_dir_all(d2));
     }
 

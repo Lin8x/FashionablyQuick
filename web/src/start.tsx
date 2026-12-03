@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // The first screen: create a closet on this device, unlock it, add this device to an existing
 // closet, or start from a backup (including a 0.1.0 export). No account is needed.
 import { useEffect, useState } from "react";
@@ -15,10 +16,10 @@ export function Strength({ value }: { value: string }) {
     return () => clearTimeout(t);
   }, [value]);
   if (!s) return null;
-  const words = ["Very weak", "Weak", "Fair", "Strong", "Very strong"];
+  const words = [0, 1, 2, 3, 4].map((n) => t("strength-" + n));
   return (
     <p className={"hint strength strength-" + s.score} aria-live="polite">
-      <meter min={0} max={4} value={s.score} aria-label="Passphrase strength" /> {words[s.score]}
+      <meter min={0} max={4} value={s.score} aria-label={t("start-passphrase-strength")} /> {words[s.score]}
       {s.warning ? ` · ${s.warning}` : ""}
       {!s.acceptable && s.suggestions?.[0] ? ` · ${s.suggestions[0]}` : ""}
     </p>
@@ -89,16 +90,14 @@ export function Start({ onReady }: { onReady: () => void }) {
   const passField = (
     <>
       <label className="check">
-        <input type="checkbox" checked={usePass} onChange={(e) => setUsePass(e.target.checked)} /> Lock this closet with a passphrase on this device
-      </label>
+        <input type="checkbox" checked={usePass} onChange={(e) => setUsePass(e.target.checked)} /> {" "}{t("start-lock-this-closet-with-a")}</label>
       {usePass && (
         <>
           <label>
-            Passphrase
-            <input type="password" autoComplete="new-password" minLength={12} required value={pass} onChange={(e) => setPass(e.target.value)} />
+            {t("start-passphrase")}<input type="password" autoComplete="new-password" minLength={12} required value={pass} onChange={(e) => setPass(e.target.value)} />
           </label>
           <Strength value={pass} />
-          <p className="hint">You'll type it each time you open the app here. It can't be recovered; keep a backup.</p>
+          <p className="hint">{t("start-you-ll-type-it-each")}</p>
         </>
       )}
     </>
@@ -110,37 +109,33 @@ export function Start({ onReady }: { onReady: () => void }) {
         <span className="brand-mark large">
           <Shirt size={30} />
         </span>
-        <h1 id="start-title">FashionablyQuick</h1>
+        <h1 id="start-title">{t("start-fashionablyquick")}</h1>
         {error && (
           <p className="inline-error" role="alert">
             {error}
           </p>
         )}
-        {mode === "loading" && <p>Opening…</p>}
+        {mode === "loading" && <p>{t("start-opening")}</p>}
         {mode === "unlock" && (
           <form onSubmit={(e) => (e.preventDefault(), run(async () => (await unlock(pass), onReady())))}>
-            <p>Your closet on this device is locked.</p>
+            <p>{t("start-your-closet-on-this-device")}</p>
             <label>
-              Passphrase
-              <input type="password" autoFocus autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} />
+              {t("start-passphrase")}<input type="password" autoFocus autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} />
             </label>
             <button className="button primary" disabled={busy}>
-              <Lock size={16} /> {busy ? "Unlocking…" : "Unlock"}
+              <Lock size={16} /> {busy ? t("start-unlocking") : t("start-unlock")}
             </button>
           </form>
         )}
         {mode === "choose" && (
           <div className="start-options">
-            <p>Your closet stays on this device, encrypted. No account needed.</p>
+            <p>{t("start-your-closet-stays-on-this")}</p>
             <button className="button primary" onClick={() => setMode("create")}>
-              <Plus size={16} /> Start a new closet
-            </button>
+              <Plus size={16} /> {" "}{t("start-start-a-new-closet")}</button>
             <button className="button secondary" onClick={() => setMode("pair")}>
-              <Smartphone size={16} /> Add this device to my closet
-            </button>
+              <Smartphone size={16} /> {" "}{t("start-add-this-device-to-my")}</button>
             <button className="button secondary" onClick={() => setMode("restore")}>
-              <Upload size={16} /> Start from a backup or 0.1.0 export
-            </button>
+              <Upload size={16} /> {" "}{t("start-start-from-a-backup-or")}</button>
           </div>
         )}
         {(mode === "create" || mode === "restore") && (
@@ -150,91 +145,82 @@ export function Start({ onReady }: { onReady: () => void }) {
               const file = (e.currentTarget.elements.namedItem("file") as HTMLInputElement | null)?.files?.[0];
               const filePass = (e.currentTarget.elements.namedItem("filePass") as HTMLInputElement | null)?.value || undefined;
               run(async () => {
-                if (usePass && pass.length < 12) throw new Error("Use a passphrase of at least 12 characters.");
-                if (mode === "restore" && !file) throw new Error("Choose a backup file.");
-                await createCloset(name.trim() || "This device", usePass ? pass : undefined);
+                if (usePass && pass.length < 12) throw new Error(t("start-use-a-passphrase-of-at"));
+                if (mode === "restore" && !file) throw new Error(t("start-choose-a-backup-file"));
+                await createCloset(name.trim() || t("device-default-name"), usePass ? pass : undefined);
                 if (file) await call("restoreFrom", filePass, "apply", undefined, new Uint8Array(await file.arrayBuffer()));
                 onReady();
               });
             }}
           >
             <label>
-              Name for this device
-              <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
+              {t("start-name-for-this-device")}<input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
             </label>
             {mode === "restore" && (
               <>
                 <label>
-                  Backup file (.fqbackup, or a 0.1.0 .json / .json.gz export)
-                  <input name="file" type="file" accept=".fqbackup,.json,.gz,application/json,application/gzip,application/octet-stream" required />
+                  {t("start-backup-file-fqbackup-or-a")}<input name="file" type="file" accept=".fqbackup,.json,.gz,application/json,application/gzip,application/octet-stream" required />
                 </label>
                 <label>
-                  The backup's passphrase (if it has one)
-                  <input name="filePass" type="password" autoComplete="off" />
+                  {t("start-the-backup-s-passphrase-if")}<input name="filePass" type="password" autoComplete="off" />
                 </label>
               </>
             )}
             {passField}
             <div className="button-row">
               <button className="button primary" disabled={busy}>
-                {busy ? "Working…" : mode === "restore" ? "Restore into a new closet" : "Create closet"}
+                {busy ? t("start-working") : mode === "restore" ? t("start-restore-into-a-new-closet") : t("start-create-closet")}
               </button>
               <button type="button" className="text-button" onClick={() => setMode("choose")}>
-                Back
-              </button>
+                {t("start-back")}</button>
             </div>
           </form>
         )}
         {mode === "pair" && !pairing && (
-          <form onSubmit={(e) => (e.preventDefault(), run(async () => setPairing(await startPairing(server, name.trim() || "This device", usePass ? pass : undefined))))}>
-            <p>On a device that already has your closet, open Settings → Sync & devices → Add a device.</p>
+          <form onSubmit={(e) => (e.preventDefault(), run(async () => setPairing(await startPairing(server, name.trim() || t("device-default-name"), usePass ? pass : undefined))))}>
+            <p>{t("start-on-a-device-that-already")}</p>
             <label>
-              Server address
-              <input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
+              {t("start-server-address")}<input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
             </label>
             <label>
-              Name for this device
-              <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
+              {t("start-name-for-this-device")}<input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
             </label>
             {passField}
             <div className="button-row">
               <button className="button primary" disabled={busy}>
-                Show my pairing code
-              </button>
+                {t("start-show-my-pairing-code")}</button>
               <button type="button" className="text-button" onClick={() => setMode("choose")}>
-                Back
-              </button>
+                {t("start-back")}</button>
             </div>
           </form>
         )}
         {mode === "pair" && pairing && !found && (
           <div>
-            <p>Enter this pairing code on your other device:</p>
+            <p>{t("start-enter-this-pairing-code-on")}</p>
             <textarea className="pairing-code" readOnly rows={5} value={pairing.code} onFocus={(e) => e.currentTarget.select()} />
             <button className="button secondary" onClick={() => navigator.clipboard.writeText(pairing.code)}>
-              Copy code
-            </button>
+              {t("start-copy-code")}</button>
             <p>
-              This device's fingerprint: <code>{pairing.fingerprint}</code>
+              {t("start-this-device-s-fingerprint")}{" "}<code>{pairing.fingerprint}</code>
             </p>
             {usePass && (
               <label>
-                Passphrase (to finish pairing)
-                <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} />
+                {t("start-passphrase-to-finish-pairing")}<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} />
               </label>
             )}
             <p className="hint" aria-live="polite">
-              Waiting for the invitation…
-            </p>
+              {t("start-waiting-for-the-invitation")}</p>
           </div>
         )}
         {mode === "pair" && found && (
           <div>
             <p>
-              Your other device's fingerprint should read <code>{inviterPrint}</code>. Check that it matches what that device shows, then join.
+              {t("start-compare-inviter")}</p>
+            <p>
+              <code className="fingerprint">{inviterPrint}</code>
             </p>
             <button className="button primary" disabled={busy} onClick={() => run(async () => (await finishPairing(found, usePass ? pass : undefined), onReady()))}>
-              {busy ? "Joining…" : "It matches: join this closet"}
+              {busy ? t("start-joining") : t("start-it-matches-join-this-closet")}
             </button>
           </div>
         )}
@@ -245,6 +231,6 @@ export function Start({ onReady }: { onReady: () => void }) {
 
 function guessDeviceName() {
   const ua = navigator.userAgent;
-  const os = /iPhone|iPad/.test(ua) ? "iPhone or iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "This device";
-  return `${os} browser`;
+  const os = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : ""; // i18n-ignore (product names)
+  return os ? t("device-browser-name", { os }) : t("device-default-name");
 }

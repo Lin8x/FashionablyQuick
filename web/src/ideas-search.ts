@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Inspiration search, run in the browser only after an explicit Explore tap. Ported from the
 // 0.1.0 server (apps/api/ideas.js): fixed provider endpoints, bounded responses, cleaned results
 // with source, creator and license kept. Only the typed query and filters are sent: never
@@ -121,7 +122,7 @@ function cleanCommons(page: any) {
 async function boundedJSON(response: Response) {
   if (Number(response.headers.get("content-length")) > 512 * 1024) {
     await response.body?.cancel();
-    throw new Error("Response too large");
+    throw new Error(t("ideas-search-response-too-large"));
   }
   const reader = response.body!.getReader();
   const chunks: Uint8Array[] = [];
@@ -131,7 +132,7 @@ async function boundedJSON(response: Response) {
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > 512 * 1024) throw new Error("Response too large");
+      if (bytes > 512 * 1024) throw new Error(t("ideas-search-response-too-large"));
       chunks.push(value);
     }
   } finally {
@@ -152,19 +153,19 @@ let active = 0;
 export class SearchError extends Error {}
 
 export async function searchIdeas(raw: IdeaInput) {
-  if (raw.onlineConsent !== true) throw new SearchError("Tap Explore to search online.");
+  if (raw.onlineConsent !== true) throw new SearchError(t("ideas-search-tap-explore-to-search-online"));
   const tags = [...new Set((raw.tags || []).map((t) => t.trim().toLowerCase()).filter(Boolean))];
-  if (tags.length > 10 || tags.some((t) => t.length > 40)) throw new SearchError("Choose up to 10 tags (up to 40 characters each). Tags are optional.");
+  if (tags.length > 10 || tags.some((t) => t.length > 40)) throw new SearchError(t("ideas-search-choose-up-to-10-tags"));
   const category = ideaCategories.includes((raw.category || "outfit") as any) ? raw.category || "outfit" : "outfit";
   const page = Math.min(20, Math.max(1, Math.floor(raw.page || 1)));
   const query = [names[category], ...tags, raw.keywords?.trim().slice(0, 80), raw.style?.trim().slice(0, 40), raw.occasion?.trim().slice(0, 40), raw.color?.trim().slice(0, 30)]
     .filter(Boolean)
     .join(" ");
-  if (query.length > 200) throw new SearchError("Search is too long. Use fewer or shorter tags and filters (200 characters total).");
+  if (query.length > 200) throw new SearchError(t("ideas-search-search-is-too-long-use"));
   const now = Date.now();
   while (recent.length && recent[0] < now - 60000) recent.shift();
-  if (recent.length >= 10) throw new SearchError("Too many image searches. Wait a minute and try again.");
-  if (active >= 2) throw new SearchError("Image search is busy. Try again shortly.");
+  if (recent.length >= 10) throw new SearchError(t("ideas-search-too-many-image-searches-wait"));
+  if (active >= 2) throw new SearchError(t("ideas-search-image-search-is-busy-try"));
   recent.push(now);
   active++;
   const commons = raw.provider !== "openverse";
@@ -189,10 +190,10 @@ export async function searchIdeas(raw: IdeaInput) {
   ).toString();
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(25000), redirect: "error", credentials: "omit", referrerPolicy: "no-referrer", headers: { Accept: "application/json" } });
-    if (response.status === 429) throw new SearchError("The image provider is busy or rate limited. Try later or open an external search.");
-    if (!response.ok) throw new Error("Provider unavailable");
+    if (response.status === 429) throw new SearchError(t("ideas-search-the-image-provider-is-busy"));
+    if (!response.ok) throw new Error(t("ideas-search-provider-unavailable"));
     const body = await boundedJSON(response);
-    if (body.error || (!commons && !Array.isArray(body.results))) throw new Error("Invalid response");
+    if (body.error || (!commons && !Array.isArray(body.results))) throw new Error(t("ideas-search-invalid-response"));
     const results = commons
       ? Object.values<any>(body.query?.pages || {})
           .sort((a, b) => (a.index || 0) - (b.index || 0))
@@ -209,7 +210,7 @@ export async function searchIdeas(raw: IdeaInput) {
     };
   } catch (error) {
     if (error instanceof SearchError) throw error;
-    throw new SearchError("Image search is unavailable or timed out. Retry or use the external search links.");
+    throw new SearchError(t("ideas-search-image-search-is-unavailable-or"));
   } finally {
     active--;
   }

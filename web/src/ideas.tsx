@@ -1,17 +1,18 @@
+import { t } from "./i18n";
 import { useState, useRef, useEffect } from "react";
 import { Search, ExternalLink, X } from "lucide-react";
 import { api } from "./api";
 import { styles } from "./taxonomy";
 import { ideaCategories, ideaQuery } from "./ideas-search";
 const categoryNames: Record<string, string> = {
-  outfit: "Outfits",
-  tops: "Tops",
-  bottoms: "Pants, shorts & skirts",
-  dresses: "Dresses & one-pieces",
-  outerwear: "Jackets & coats",
-  footwear: "Shoes",
-  accessories: "Accessories",
-  cosmetics: "Beauty",
+  outfit: t("ideas-category-outfit"),
+  tops: t("ideas-category-tops"),
+  bottoms: t("ideas-category-bottoms"),
+  dresses: t("ideas-category-dresses"),
+  outerwear: t("ideas-category-outerwear"),
+  footwear: t("ideas-category-footwear"),
+  accessories: t("ideas-category-accessories"),
+  cosmetics: t("ideas-category-cosmetics"),
 };
 const detailTags = [
   "Linen",
@@ -60,14 +61,14 @@ export function Inspiration() {
   const query = ideaQuery(params);
   const validation =
     selected.length > 10
-      ? "Choose up to 10 tags. Remove a tag to add another."
+      ? t("ideas-too-many-tags")
       : selected.some((t) => t.length > 40)
-        ? "Keep each tag to 40 characters or fewer."
+        ? t("ideas-tag-too-long")
         : query.length > 200
-          ? "Shorten your search or remove a few tags (200 characters total)."
+          ? t("ideas-search-too-long")
           : "";
   const providerName =
-    filters.provider === "wikimedia" ? "Wikimedia Commons" : "Openverse";
+    filters.provider === "wikimedia" ? "Wikimedia Commons" : "Openverse"; // i18n-ignore (names)
   const update = (key: string, value: string) =>
     setFilters((old) => ({ ...old, [key]: value }));
   const addCustom = () => {
@@ -120,7 +121,7 @@ export function Inspiration() {
     <div className="inspiration-workspace">
       <section
         className="settings-card inspiration-controls"
-        aria-label="Explore inspiration"
+        aria-label={t("ideas-explore-inspiration")}
       >
         <form
           onSubmit={(e) => {
@@ -135,12 +136,12 @@ export function Inspiration() {
           <fieldset disabled={busy} className="inspiration-fields">
             <div className="inspiration-search-row">
               <label>
-                Search inspiration <span className="muted">(optional)</span>
+                {t("ideas-search-inspiration")}{" "}<span className="muted">{t("main-optional-3")}</span>
                 <input
                   type="search"
                   value={filters.keywords}
                   onChange={(e) => update("keywords", e.target.value)}
-                  placeholder="Linen trousers, a night-out look…"
+                  placeholder={t("ideas-linen-trousers-a-night-out")}
                   maxLength={80}
                 />
               </label>
@@ -149,15 +150,15 @@ export function Inspiration() {
                 disabled={!!validation || busy}
               >
                 <Search size={16} />
-                {busy ? "Exploring…" : "Explore images"}
+                {busy ? t("ideas-exploring") : t("ideas-explore-images")}
               </button>
             </div>
             <fieldset className="inspiration-group">
-              <legend>Look for</legend>
+              <legend>{t("ideas-look-for")}</legend>
               <div
                 className="inspiration-choices"
                 role="group"
-                aria-label="Inspiration categories"
+                aria-label={t("ideas-inspiration-categories")}
               >
                 {ideaCategories.map((c) => (
                   <button
@@ -178,9 +179,9 @@ export function Inspiration() {
             </fieldset>
             <div className="inspiration-tags-heading">
               <h2>
-                Refine with tags <span className="muted">(optional)</span>
+                {t("ideas-refine-with-tags")}{" "}<span className="muted">{t("main-optional-3")}</span>
               </h2>
-              <span className="hint">{tags.length}/10 selected</span>
+              <span className="hint">{t("ideas-x-10-selected", { length: tags.length })}</span>
               {(tags.length > 0 || custom) && (
                 <button
                   type="button"
@@ -190,20 +191,17 @@ export function Inspiration() {
                     setCustom("");
                   }}
                 >
-                  Clear tags
-                </button>
+                  {t("ideas-clear-tags")}</button>
               )}
             </div>
             <p className="hint">
-              Pick any of the tags below, or explore without them. Click a
-              selected tag again to remove it.
-            </p>
+              {t("ideas-pick-any-of-the-tags")}</p>
             <fieldset className="inspiration-group">
-              <legend>Style</legend>
+              <legend>{t("main-style")}</legend>
               <div
                 className="inspiration-choices"
                 role="group"
-                aria-label="Style tags"
+                aria-label={t("main-style-tags")}
               >
                 {styles.map((name) => (
                   <button
@@ -227,11 +225,11 @@ export function Inspiration() {
               </div>
             </fieldset>
             <fieldset className="inspiration-group">
-              <legend>Fabric, fit & season</legend>
+              <legend>{t("ideas-fabric-fit-season")}</legend>
               <div
                 className="inspiration-choices"
                 role="group"
-                aria-label="Detail tags"
+                aria-label={t("ideas-detail-tags")}
               >
                 {detailTags.map((name) => (
                   <button
@@ -256,8 +254,7 @@ export function Inspiration() {
             </fieldset>
             <div className="inspiration-custom">
               <label>
-                Add your own tag
-                <input
+                {t("ideas-add-your-own-tag")}<input
                   value={custom}
                   onChange={(e) => setCustom(e.target.value)}
                   onKeyDown={(e) => {
@@ -267,7 +264,7 @@ export function Inspiration() {
                     }
                   }}
                   maxLength={409}
-                  placeholder="e.g. workwear"
+                  placeholder={t("ideas-e-g-workwear")}
                   aria-describedby="custom-tag-help"
                 />
               </label>
@@ -277,25 +274,22 @@ export function Inspiration() {
                 disabled={!parseTags(custom).length || !!validation}
                 onClick={addCustom}
               >
-                Add tag
-              </button>
+                {t("ideas-add-tag")}</button>
             </div>
             <p id="custom-tag-help" className="hint">
-              Up to 10 tags, 40 characters each. Explore also includes any tag
-              you’ve typed here.
-            </p>
+              {t("ideas-up-to-10-tags-40")}</p>
             {tags.length > 0 && (
               <div
                 className="inspiration-selected"
                 role="group"
-                aria-label="Selected tags"
+                aria-label={t("ideas-selected-tags")}
               >
                 {tags.map((tag) => (
                   <button
                     type="button"
                     className="inspiration-chip selected"
                     key={tag}
-                    aria-label={`Remove ${tag} tag`}
+                    aria-label={t("ideas-remove-x-tag", { tag })}
                     onClick={() =>
                       setTags((old) => old.filter((t) => t !== tag))
                     }
@@ -308,41 +302,36 @@ export function Inspiration() {
             )}
             {selected.length >= 10 && !validation && (
               <p className="hint" role="status">
-                All 10 tag slots are used. Remove one to choose another.
-              </p>
+                {t("ideas-all-10-tag-slots-are")}</p>
             )}
             <details className="inspiration-filters">
               <summary>
-                More filters{" "}
-                <span className="muted">occasion, color & image source</span>
+                {t("ideas-more-filters")}<span className="muted">{t("ideas-occasion-color-image-source")}</span>
               </summary>
               <div className="inspiration-filter-fields">
                 <label>
-                  Occasion
-                  <input
+                  {t("main-occasion")}<input
                     value={filters.occasion}
                     onChange={(e) => update("occasion", e.target.value)}
                     maxLength={40}
-                    placeholder="Work, wedding…"
+                    placeholder={t("ideas-work-wedding")}
                   />
                 </label>
                 <label>
-                  Color
-                  <input
+                  {t("ideas-color")}<input
                     value={filters.color}
                     onChange={(e) => update("color", e.target.value)}
                     maxLength={30}
-                    placeholder="Navy, warm neutrals…"
+                    placeholder={t("ideas-navy-warm-neutrals")}
                   />
                 </label>
                 <label>
-                  Image source
-                  <select
+                  {t("ideas-image-source")}<select
                     value={filters.provider}
                     onChange={(e) => update("provider", e.target.value)}
                   >
-                    <option value="wikimedia">Wikimedia Commons</option>
-                    <option value="openverse">Openverse</option>
+                    <option value="wikimedia">{t("ideas-wikimedia-commons")}</option>
+                    <option value="openverse">{t("ideas-openverse")}</option>
                   </select>
                 </label>
               </div>
@@ -354,26 +343,22 @@ export function Inspiration() {
             )}
             <div className="inspiration-footer">
               <p className="hint">
-                Searches and images use {providerName}. Only your search and
-                chosen filters are sent. Your closet stays private. Use Today
-                for outfits you own.
-              </p>
+                {t("ideas-searches-and-images-use-x", { providerName })}</p>
               <button type="button" className="text-button" onClick={reset}>
-                Reset search
-              </button>
+                {t("ideas-reset-search")}</button>
             </div>
           </fieldset>
         </form>
         {!validation && (
           <div className="external-searches">
-            <span className="hint">Open this search in</span>
+            <span className="hint">{t("ideas-open-this-search-in")}</span>
             <a
               className="button secondary"
               href={`https://www.pinterest.com/search/pins/?q=${encodeURIComponent(query)}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Pinterest <ExternalLink size={14} />
+              {t("ideas-pinterest")}{" "}<ExternalLink size={14} />
             </a>
             <a
               className="button secondary"
@@ -381,7 +366,7 @@ export function Inspiration() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Openverse <ExternalLink size={14} />
+              {t("ideas-openverse")}{" "}<ExternalLink size={14} />
             </a>
           </div>
         )}
@@ -389,17 +374,14 @@ export function Inspiration() {
       <section
         ref={resultsRef}
         className="ideas-results"
-        aria-label="Inspiration results"
+        aria-label={t("ideas-inspiration-results")}
         aria-busy={busy}
       >
         {busy && (
           <p role="status">
-            Searching{" "}
-            {submitted?.provider === "openverse"
-              ? "Openverse"
-              : "Wikimedia Commons"}{" "}
-            for inspiration…
-          </p>
+            {t("ideas-searching")}{submitted?.provider === "openverse"
+              ? t("ideas-openverse")
+              : t("ideas-wikimedia-commons")}{" "}{t("ideas-for-inspiration")}</p>
         )}
         {error && (
           <div className="settings-card">
@@ -410,19 +392,15 @@ export function Inspiration() {
               className="button secondary"
               onClick={() => search(submitted)}
             >
-              Retry search
-            </button>
+              {t("ideas-retry-search")}</button>
           </div>
         )}
         {!data && !busy && !error && (
           <div className="ideas-empty">
             <Search size={28} />
-            <h2>Explore a look</h2>
+            <h2>{t("ideas-explore-a-look")}</h2>
             <p className="muted">
-              Choose a category and explore, type a search, or pick a few tags.
-              Tags are optional. Images load only when you choose Explore
-              images.
-            </p>
+              {t("ideas-choose-a-category-and-explore")}</p>
           </div>
         )}
         {data && (
@@ -430,17 +408,14 @@ export function Inspiration() {
             <div className="ideas-result-heading">
               <div>
                 <h2>
-                  {data.results.length ? "Inspiration" : "No images found"}
+                  {data.results.length ? t("ideas-inspiration") : t("ideas-no-images-found")}
                 </h2>
                 <p role="status" className="hint">
-                  {data.results.length} images · {data.provider}
-                </p>
-                <p className="hint">Search: {data.query}</p>
+                  {t("ideas-x-images-x", { length: data.results.length, provider: data.provider })}</p>
+                <p className="hint">{t("ideas-search-x", { query: data.query })}</p>
                 {(query !== data.query || providerName !== data.provider) && (
                   <p className="hint">
-                    Filters changed. Choose Explore images to refresh these
-                    results.
-                  </p>
+                    {t("ideas-filters-changed-choose-explore-images")}</p>
                 )}
               </div>
               <button
@@ -451,14 +426,11 @@ export function Inspiration() {
                   setSubmitted(null);
                 }}
               >
-                Clear results
-              </button>
+                {t("ideas-clear-results")}</button>
             </div>
             {!data.results.length && (
               <p className="hint">
-                Try broader or fewer tags, change the category, or use the
-                external search links. No closet items were changed.
-              </p>
+                {t("ideas-try-broader-or-fewer-tags")}</p>
             )}
             <div className="ideas-grid">
               {data.results.map((r: any) => (
@@ -470,7 +442,7 @@ export function Inspiration() {
                     className="idea-image"
                   >
                     {failed.includes(r.id) ? (
-                      <span>Image unavailable — open source</span>
+                      <span>{t("ideas-image-unavailable-open-source")}</span>
                     ) : (
                       <img
                         src={r.thumbnail}
@@ -520,18 +492,15 @@ export function Inspiration() {
                 disabled={busy || data.page <= 1}
                 onClick={() => search(submitted, data.page - 1)}
               >
-                Previous images
-              </button>
+                {t("ideas-previous-images")}</button>
               <span className="hint">
-                Page {data.page} · {data.provider}
-              </span>
+                {t("ideas-page-x-x", { page: data.page, provider: data.provider })}</span>
               <button
                 className="button secondary"
                 disabled={busy || !data.hasMore}
                 onClick={() => search(submitted, data.page + 1)}
               >
-                More images
-              </button>
+                {t("ideas-more-images")}</button>
             </div>
           </>
         )}

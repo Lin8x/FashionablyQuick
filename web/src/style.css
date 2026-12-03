@@ -2659,3 +2659,27 @@ h1:focus {
     transition: none;
   }
 }
+
+/* A friend's shared closet (Settings → Sharing → View). */
+.shared-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.shared-grid li {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+}
+.shared-grid img,
+.shared-grid .swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+}

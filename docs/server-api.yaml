@@ -172,6 +172,14 @@ paths:
       responses:
         "204": { description: Removed }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/devices/{id}/public:
+    get:
+      summary: Any registered device's public identity (to check who sent a share invitation)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Public identity, content: { application/json: { schema: { type: object, properties: { device: { type: string }, public: { type: string, contentEncoding: base64 } } } } } }
+        "404": { $ref: "#/components/responses/Error" }
   /v1/messages:
     get:
       summary: Messages after a sequence number, oldest first

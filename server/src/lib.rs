@@ -163,6 +163,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/register", post(auth::register))
         .route("/devices", get(auth::list_devices).post(auth::add_device))
         .route("/devices/{id}", delete(auth::revoke_device))
+        .route("/devices/{id}/public", get(auth::device_public))
         .route("/messages", get(api::get_messages).post(api::post_message))
         .route(
             "/blobs/{id}",

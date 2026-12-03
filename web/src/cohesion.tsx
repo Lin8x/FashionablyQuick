@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { CSSProperties } from "react";
 import { cohesionLevels, colorHarmonies } from "./cohesion-levels";
 export const cohesionDefaults = {
@@ -15,9 +16,9 @@ export function CohesionControls({
   const level =
     cohesionLevels.find((l) => l.value === value.cohesion) || cohesionLevels[2];
   return (
-    <section className="cohesion-controls" aria-label="Outfit coordination">
+    <section className="cohesion-controls" aria-label={t("cohesion-outfit-coordination")}>
       <div className="cohesion-heading">
-        <label htmlFor="outfit-cohesion">Outfit cohesion</label>
+        <label htmlFor="outfit-cohesion">{t("cohesion-outfit-cohesion")}</label>
         <output htmlFor="outfit-cohesion">
           {value.cohesion}% · {level.label}
         </output>
@@ -40,7 +41,7 @@ export function CohesionControls({
       <div
         className="cohesion-stops"
         role="group"
-        aria-label="Cohesion presets"
+        aria-label={t("cohesion-cohesion-presets")}
       >
         {cohesionLevels.map((l) => (
           <button
@@ -49,7 +50,7 @@ export function CohesionControls({
             aria-pressed={value.cohesion === l.value}
             className={value.cohesion === l.value ? "selected" : ""}
             title={l.label}
-            aria-label={`${l.value} percent, ${l.label}`}
+            aria-label={t("cohesion-x-percent-x", { value: l.value, label: l.label })}
             onClick={() => onChange({ ...value, cohesion: l.value })}
           >
             {l.value}%
@@ -57,23 +58,20 @@ export function CohesionControls({
         ))}
       </div>
       <div className="cohesion-endpoints" aria-hidden="true">
-        <span>Free mix</span>
-        <span>Closely matched</span>
+        <span>{t("cohesion-free-mix")}</span>
+        <span>{t("cohesion-closely-matched")}</span>
       </div>
       <p id="cohesion-help" className="hint">
-        {level.description} Based on saved tags and swatches.
-      </p>
+        {t("cohesion-x-based-on-saved-tags", { description: level.description })}</p>
       <details className="advanced-options">
         <summary>
-          Color palette{" "}
-          <span>
+          {t("cohesion-color-palette")}<span>
             {colorHarmonies.find(([id]) => id === value.colorHarmony)?.[1]}
             {value.anchorColor ? ` · ${value.anchorColor.toUpperCase()}` : ""}
           </span>
         </summary>
         <label>
-          Color palette
-          <select
+          {t("cohesion-color-palette")}<select
             value={value.colorHarmony}
             onChange={(e) =>
               onChange({ ...value, colorHarmony: e.target.value })
@@ -97,14 +95,12 @@ export function CohesionControls({
               })
             }
           />
-          Build around a color
-        </label>
+          {t("cohesion-build-around-a-color")}</label>
         {value.anchorColor && (
           <label className="anchor-color">
-            Anchor color
-            <input
+            {t("cohesion-anchor-color")}<input
               type="color"
-              aria-label="Anchor color"
+              aria-label={t("cohesion-anchor-color")}
               value={value.anchorColor}
               onInput={(e) =>
                 onChange({ ...value, anchorColor: e.currentTarget.value })
@@ -114,10 +110,7 @@ export function CohesionControls({
           </label>
         )}
         <p className="hint">
-          Neutrals support the palette. An anchor color should appear in at
-          least one piece. Lower cohesion allows more freedom; required layers
-          and exclusions still apply.
-        </p>
+          {t("cohesion-neutrals-support-the-palette-an")}</p>
       </details>
     </section>
   );

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { CohesionControls, cohesionDefaults } from "./cohesion";
 export const defaultPlan = {
   ...cohesionDefaults,
@@ -53,8 +54,7 @@ export function LayerControls({
         onChange={(next) => onChange({ ...value, ...next })}
       />
       <label>
-        Total clothing pieces
-        <input
+        {t("layers-total-clothing-pieces")}<input
           type="number"
           min={1}
           max={15}
@@ -65,14 +65,12 @@ export function LayerControls({
         />
       </label>
       <p className="hint">
-        A pair of shoes counts as one piece. Cosmetics are separate. Extra
-        pieces are accessories.
-      </p>
-      <div className="layer-presets" role="group" aria-label="Layer presets">
+        {t("layers-a-pair-of-shoes-counts")}</p>
+      <div className="layer-presets" role="group" aria-label={t("layers-layer-presets")}>
         {[
-          ["Separates", 1, 1, 0, 0],
-          ["With a jacket", 1, 1, 0, 1],
-          ["One-piece", 0, 0, 1, 0],
+          [t("layers-preset-separates"), 1, 1, 0, 0],
+          [t("layers-preset-with-jacket"), 1, 1, 0, 1],
+          [t("layers-preset-one-piece"), 0, 0, 1, 0],
         ].map(([name, top, bottom, onepiece, outerwear]) => (
           <button
             type="button"
@@ -104,25 +102,24 @@ export function LayerControls({
       </div>
       <details className="advanced-options">
         <summary>
-          Layers & categories{" "}
-          <span>
+          {t("layers-layers-categories")}<span>
             {Object.entries(value.layers)
               .filter(([, n]) => n > 0)
               .map(
                 ([key, n]) =>
                   `${n} ${{ top: n === 1 ? "top" : "tops", bottom: n === 1 ? "lower-half piece" : "lower-half pieces", onepiece: "one-piece", outerwear: n === 1 ? "outer layer" : "outer layers", footwear: "pair of shoes", accessory: n === 1 ? "accessory" : "accessories" }[key as keyof typeof value.layers]}`,
               )
-              .join(" · ") || "No layers selected"}
+              .join(" · ") || t("layers-no-layers-selected")}
           </span>
         </summary>
         <div className="two-col">
           {[
-            ["top", "Shirts / tops", 3],
-            ["outerwear", "Outer layers", 3],
-            ["bottom", "Lower-half pieces", 2],
-            ["onepiece", "Dress / one-piece", 1],
-            ["footwear", "Shoes", 1],
-            ["accessory", "Accessories", 5],
+            ["top", t("layers-count-top"), 3],
+            ["outerwear", t("layers-count-outerwear"), 3],
+            ["bottom", t("layers-count-bottom"), 2],
+            ["onepiece", t("layers-count-onepiece"), 1],
+            ["footwear", t("layers-count-footwear"), 1],
+            ["accessory", t("layers-count-accessory"), 5],
           ].map(([key, label, max]) => (
             <label key={key}>
               {label}
@@ -132,7 +129,7 @@ export function LayerControls({
               >
                 {Array.from({ length: Number(max) + 1 }, (_, n) => (
                   <option value={n} key={n}>
-                    {n === 0 ? "None" : n}
+                    {n === 0 ? t("layers-none") : n}
                   </option>
                 ))}
               </select>
@@ -140,19 +137,16 @@ export function LayerControls({
           ))}
         </div>
         <p className="hint">
-          Outer layers means jackets, coats or blazers worn over a top. Choose 2
-          for two outer layers; choose None under shirts to skip a shirt.
-        </p>
+          {t("layers-outer-layers-means-jackets-coats")}</p>
         <label>
-          Lower-half type
-          <select
+          {t("layers-lower-half-type")}<select
             value={value.lowerType}
             onChange={(e) => onChange({ ...value, lowerType: e.target.value })}
           >
-            <option value="any">Any lower-half piece</option>
-            <option value="bottoms">Trousers / jeans</option>
-            <option value="shorts">Shorts</option>
-            <option value="skirts">Skirt</option>
+            <option value="any">{t("layers-any-lower-half-piece")}</option>
+            <option value="bottoms">{t("layers-trousers-jeans")}</option>
+            <option value="shorts">{t("layers-shorts")}</option>
+            <option value="skirts">{t("layers-skirt")}</option>
           </select>
         </label>
       </details>
@@ -164,8 +158,7 @@ export function LayerControls({
             onChange({ ...value, includeCosmetics: e.target.checked })
           }
         />
-        Include cosmetics (not counted)
-      </label>
+        {t("layers-include-cosmetics-not-counted")}</label>
       <label className="check-label">
         <input
           type="checkbox"
@@ -174,12 +167,9 @@ export function LayerControls({
             onChange({ ...value, allowPartial: e.target.checked })
           }
         />
-        Allow closest match
-      </label>
+        {t("layers-allow-closest-match")}</label>
       <p className="hint">
-        When enabled, show a best-effort look and its shortfalls. Exclusions and
-        availability are always respected.
-      </p>
+        {t("layers-when-enabled-show-a-best")}</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { BackupSettings, runScheduledBackup } from "./backups";
 import { SectionTabs } from "./tabs";
 import { LayerControls, defaultPlan } from "./layers";
@@ -80,6 +81,7 @@ import { applyAppearance, ThemePicker, InventorySettings } from "./controls";
 import { Start } from "./start";
 import { SyncSettings } from "./settings-sync";
 import { About } from "./about";
+import { SharingSettings } from "./settings-sharing";
 import { CommandPalette } from "./palette";
 import { registerServiceWorker, onUpdate, applyUpdate } from "./updates";
 import { startAutoSync, syncNow, syncState } from "./sync";
@@ -124,7 +126,7 @@ function Garment({
       viewBox="0 0 200 200"
       className={"garment " + (large ? "large" : "")}
       role="img"
-      aria-label={item.name || "Item illustration"}
+      aria-label={item.name || t("main-item-illustration")}
     >
       <defs>
         <filter id="shadow">
@@ -229,13 +231,13 @@ function Modal({
     >
       <div className="modal-heading">
         <div>
-          <span className="eyebrow">YOUR PERSONAL COLLECTION</span>
+          <span className="eyebrow">{t("main-your-personal-collection")}</span>
           <h2 id={titleId}>{title}</h2>
         </div>
         <button
           className="icon-button"
           onClick={onClose}
-          aria-label="Close dialog"
+          aria-label={t("main-close-dialog")}
           disabled={busy}
         >
           <X size={21} />
@@ -308,7 +310,7 @@ function ItemForm({
   };
   return (
     <Modal
-      title={readOnly ? "View shared item" : item ? "Edit item" : "Add item"}
+      title={readOnly ? t("main-view-shared-item") : item ? t("main-edit-item") : t("main-add-item")}
       onClose={requestClose}
       busy={busy}
     >
@@ -347,7 +349,7 @@ function ItemForm({
             await onSaved();
             onClose();
           } catch (e) {
-            setError((e as Error).message + " Any item already saved is kept.");
+            setError(t("main-x-any-item-already-saved", { message: (e as Error).message }));
           } finally {
             setBusy(false);
           }
@@ -355,16 +357,14 @@ function ItemForm({
       >
         {readOnly && (
           <p className="inline-notice">
-            Shared by {item?.ownerName || "another account"}. You can view this
-            item; its owner manages changes.
-          </p>
+            {t("main-shared-item", { owner: item?.ownerName || t("main-another-account") })}</p>
         )}
         <fieldset className="item-fields" disabled={readOnly || busy}>
           <div className="item-form-grid">
             <div>
               <label className="upload-zone">
                 {preview ? (
-                  <img src={preview} alt="Selected photo" />
+                  <img src={preview} alt={t("main-selected-photo")} />
                 ) : form.photos[0] && saved ? (
                   <Photo
                     photoId={form.photos[0].id}
@@ -378,9 +378,9 @@ function ItemForm({
                     <div className="round-icon">
                       <Camera />
                     </div>
-                    <strong>Item photos</strong>
-                    <span>Take a photo or choose a file</span>
-                    <small>JPEG, PNG, WebP · up to 12 MB each</small>
+                    <strong>{t("main-item-photos")}</strong>
+                    <span>{t("main-take-a-photo-or-choose")}</span>
+                    <small>{t("main-jpeg-png-webp-up-to")}</small>
                   </>
                 )}
                 <input
@@ -390,7 +390,7 @@ function ItemForm({
                   onChange={(e) => {
                     const selected = Array.from(e.target.files || []);
                     if (selected.length + form.photos.length > 8) {
-                      setError("Choose up to eight photos in total.");
+                      setError(t("main-choose-up-to-eight-photos"));
                       return;
                     }
                     setFiles(selected);
@@ -399,13 +399,11 @@ function ItemForm({
               </label>
               <p className="hint">
                 {files.length
-                  ? `${files.length} photo${files.length > 1 ? "s" : ""} selected. `
+                  ? `${t("main-photos-selected", { count: files.length })} `
                   : ""}
-                Photos retain an original copy; location metadata is removed on
-                upload.{" "}
-                {ai
-                  ? "Local background removal runs after upload. Reopen this item to review results."
-                  : "Local removal needs the host’s image model. You can still save and edit items manually."}
+                {t("main-photos-retain-an-original-copy")} {ai
+                  ? t("main-local-background-removal-runs-after")
+                  : t("main-local-removal-needs-the-host")}
               </p>
               {jobs.length > 0 && (
                 <div className="processing-status">
@@ -413,25 +411,24 @@ function ItemForm({
                     <div key={j.id}>
                       <strong>
                         {j.state === "succeeded"
-                          ? "Background removed"
+                          ? t("main-background-removed")
                           : j.state === "failed"
-                            ? "Original photo retained"
+                            ? t("main-original-photo-retained")
                             : j.state === "running"
-                              ? "Removing background…"
-                              : "Queued for processing"}
+                              ? t("main-removing-background")
+                              : t("main-queued-for-processing")}
                       </strong>
                       {j.message && <p>{j.message}</p>}
                       {j.suggestions?.colors?.length > 0 && (
                         <>
                           <p>
-                            Suggested foreground colors. Choose one to apply:
-                          </p>
+                            {t("main-suggested-foreground-colors-choose-one")}</p>
                           <div className="palette">
                             {j.suggestions.colors.map((c: string) => (
                               <button
                                 type="button"
                                 key={c}
-                                aria-label={"Use suggested color " + c}
+                                aria-label={t("main-use-suggested-color-x", { c })}
                                 title={c}
                                 style={{ background: c }}
                                 onClick={() => set("color", c)}
@@ -461,7 +458,7 @@ function ItemForm({
                     }
                   }}
                 >
-                  Process photos again <RotateCw size={13} />
+                  {t("main-process-photos-again")}{" "}<RotateCw size={13} />
                 </button>
               )}
               {form.photos.length > 1 && (
@@ -474,7 +471,7 @@ function ItemForm({
                         itemId={saved.id}
                         cutout={false}
                         version={jobs.map((j) => j.updatedAt).join(",")}
-                        alt="Additional item view"
+                        alt={t("main-additional-item-view")}
                       />
                     ) : null,
                   )}
@@ -483,24 +480,23 @@ function ItemForm({
             </div>
             <div className="form-fields">
               <label>
-                Name <span className="required">required</span>
+                {t("main-name")}{" "}<span className="required">{t("main-required")}</span>
                 <input
                   autoFocus
                   required
                   maxLength={160}
                   value={form.name}
                   onChange={(e) => set("name", e.target.value)}
-                  placeholder="e.g. My favorite linen shirt"
+                  placeholder={t("main-e-g-my-favorite-linen")}
                 />
               </label>
               <div className="two-col">
                 <label>
-                  Category
-                  <select
+                  {t("main-category")}<select
                     value={form.categoryId || ""}
                     onChange={(e) => set("categoryId", e.target.value || null)}
                   >
-                    <option value="">Not sure yet</option>
+                    <option value="">{t("main-not-sure-yet")}</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.label}
@@ -509,18 +505,17 @@ function ItemForm({
                   </select>
                 </label>
                 <label>
-                  Brand <span className="optional">optional</span>
+                  {t("main-brand")}{" "}<span className="optional">{t("main-optional")}</span>
                   <input
                     value={form.brand}
                     onChange={(e) => set("brand", e.target.value)}
-                    placeholder="Who made it?"
+                    placeholder={t("main-who-made-it")}
                   />
                 </label>
               </div>
               <div className="two-col">
                 <label>
-                  Main color
-                  <div className="color-input">
+                  {t("main-main-color")}<div className="color-input">
                     <input
                       type="color"
                       value={form.color}
@@ -530,8 +525,7 @@ function ItemForm({
                   </div>
                 </label>
                 <label>
-                  Accent color
-                  <div className="color-input">
+                  {t("main-accent-color")}<div className="color-input">
                     <input
                       type="color"
                       value={form.secondaryColor || "#ffffff"}
@@ -542,7 +536,7 @@ function ItemForm({
                       className="text-button"
                       onClick={() => set("secondaryColor", "")}
                     >
-                      {form.secondaryColor ? "Clear" : "Optional"}
+                      {form.secondaryColor ? t("main-clear") : t("main-optional-2")}
                     </button>
                   </div>
                 </label>
@@ -593,13 +587,13 @@ function ItemForm({
                         const job = (await api("/jobs/" + jobId)).data;
                         if (job.state === "failed")
                           throw new Error(
-                            job.message || "Foreground masking failed.",
+                            job.message || t("main-foreground-masking-failed"),
                           );
                         if (job.state === "succeeded") break;
                       }
                     }
                     throw new Error(
-                      "Color extraction timed out. Try again later.",
+                      t("main-color-extraction-timed-out-try"),
                     );
                   } catch (e) {
                     if (activePicker.current) setError((e as Error).message);
@@ -609,22 +603,19 @@ function ItemForm({
                 }}
               >
                 {pickingColors
-                  ? "Finding foreground colors…"
-                  : "Repick primary & secondary colors"}
+                  ? t("main-finding-foreground-colors")
+                  : t("main-repick-primary-secondary-colors")}
               </button>
               <p className="hint">
-                Save a photo first. Uses the isolated item, ignores transparent
-                pixels, and merges similar shades. A mostly single-color item
-                may have no secondary color. Save changes to keep the result.
-              </p>
+                {t("main-save-a-photo-first-uses")}</p>
               <section className="field-group">
                 <h3>
-                  Style tags <span className="muted">(optional)</span>
+                  {t("main-style-tags")}{" "}<span className="muted">{t("main-optional-3")}</span>
                 </h3>
                 <div
                   className="tag-picker"
                   role="group"
-                  aria-label="Style tags"
+                  aria-label={t("main-style-tags")}
                 >
                   {styles.map((s) => (
                     <button
@@ -654,18 +645,16 @@ function ItemForm({
                   checked={form.removeBackground !== false}
                   onChange={(e) => set("removeBackground", e.target.checked)}
                 />
-                Automatically remove background for this item
-              </label>
+                {t("main-automatically-remove-background-for-this")}</label>
               <label>
-                Availability
-                <select
+                {t("main-availability")}<select
                   value={form.status}
                   onChange={(e) => set("status", e.target.value)}
                 >
                   {["active", "laundry", "unavailable", "archived"].map((s) => (
                     <option key={s} value={s}>
                       {s === "active"
-                        ? "Ready to wear"
+                        ? t("main-ready-to-wear")
                         : s.charAt(0).toUpperCase() + s.slice(1)}
                     </option>
                   ))}
@@ -674,8 +663,7 @@ function ItemForm({
             </div>
           </div>
           <label>
-            Tags (optional, separated by commas)
-            <input
+            {t("main-tags-optional-separated-by-commas")}<input
               value={form.tags.join(", ")}
               onChange={(e) =>
                 set(
@@ -690,11 +678,11 @@ function ItemForm({
           </label>
           <details className="extra-details">
             <summary>
-              A few more details <span>size, materials, cosmetics & notes</span>
+              {t("main-a-few-more-details")}{" "}<span>{t("main-size-materials-cosmetics-notes")}</span>
             </summary>
             <div className="two-col">
               <label>
-                {cosmetic ? "Shade name" : "Size label"}
+                {cosmetic ? t("main-shade-name") : t("main-size-label")}
                 <input
                   value={cosmetic ? form.shade : form.size}
                   onChange={(e) =>
@@ -703,7 +691,7 @@ function ItemForm({
                 />
               </label>
               <label>
-                {cosmetic ? "Finish" : "Fabric / material"}
+                {cosmetic ? t("main-finish") : t("main-fabric-material")}
                 <input
                   value={cosmetic ? form.finish : form.fabric}
                   onChange={(e) =>
@@ -712,26 +700,23 @@ function ItemForm({
                 />
               </label>
               <label>
-                Occasion
-                <input
+                {t("main-occasion")}<input
                   value={form.occasion}
                   onChange={(e) => set("occasion", e.target.value)}
-                  placeholder="Everyday, work, a night out…"
+                  placeholder={t("main-everyday-work-a-night-out")}
                 />
               </label>
               {cosmetic ? (
                 <>
                   <label>
-                    Opened on
-                    <input
+                    {t("main-opened-on")}<input
                       type="date"
                       value={form.openedOn}
                       onChange={(e) => set("openedOn", e.target.value)}
                     />
                   </label>
                   <label>
-                    Label expiry date
-                    <input
+                    {t("main-label-expiry-date")}<input
                       type="date"
                       value={form.expiresOn}
                       onChange={(e) => set("expiresOn", e.target.value)}
@@ -743,25 +728,22 @@ function ItemForm({
                       checked={form.avoid}
                       onChange={(e) => set("avoid", e.target.checked)}
                     />
-                    Exclude from suggestions
-                  </label>
+                    {t("main-exclude-from-suggestions")}</label>
                 </>
               ) : (
                 <label>
-                  Garment measurements
-                  <textarea
+                  {t("main-garment-measurements")}<textarea
                     value={form.garmentMeasurements}
                     onChange={(e) => set("garmentMeasurements", e.target.value)}
-                    placeholder="e.g. Chest: 54 cm flat; length: 70 cm. Include units and method."
+                    placeholder={t("main-e-g-chest-54-cm")}
                   />
                 </label>
               )}
               <label>
-                Notes
-                <textarea
+                {t("main-notes")}<textarea
                   value={form.notes}
                   onChange={(e) => set("notes", e.target.value)}
-                  placeholder="Anything that makes this piece special…"
+                  placeholder={t("main-anything-that-makes-this-piece")}
                 />
               </label>
             </div>
@@ -774,11 +756,9 @@ function ItemForm({
         </fieldset>
         {confirmClose && (
           <div className="inline-notice discard-notice" role="alert">
-            <strong>You have unsaved changes.</strong>
+            <strong>{t("main-you-have-unsaved-changes")}</strong>
             <p>
-              Keep editing, or discard this draft's changes. Saved inventory
-              stays unchanged.
-            </p>
+              {t("main-keep-editing-or-discard-this")}</p>
             <div className="button-row">
               <button
                 type="button"
@@ -794,34 +774,31 @@ function ItemForm({
                     ?.focus();
                 }}
               >
-                Keep editing
-              </button>
+                {t("main-keep-editing")}</button>
               <button
                 type="button"
                 className="button danger"
                 disabled={busy}
                 onClick={onClose}
               >
-                Discard changes
-              </button>
+                {t("main-discard-changes")}</button>
             </div>
           </div>
         )}
         <div className="modal-footer">
           <span>
-            <LockKeyhole size={13} /> Your collection stays on your host
-          </span>
+            <LockKeyhole size={13} /> {" "}{t("main-your-collection-stays-on-your")}</span>
           <button
             type="button"
             className="button secondary"
             onClick={requestClose}
             disabled={busy}
           >
-            {readOnly ? "Close" : "Cancel"}
+            {readOnly ? t("main-close") : t("main-cancel")}
           </button>
           {!readOnly && (
             <button className="button primary" disabled={busy}>
-              {busy ? "Saving…" : saved ? "Save changes" : "Add to my closet"}
+              {busy ? t("main-saving") : saved ? t("main-save-changes") : t("main-add-to-my-closet")}
               <Check size={16} />
             </button>
           )}
@@ -860,7 +837,7 @@ function Silhouette({ items }: { items: Item[] }) {
           </div>
         ))}
       {!wearable.length && (
-        <span className="silhouette-prompt">Select items to preview.</span>
+        <span className="silhouette-prompt">{t("main-select-items-to-preview")}</span>
       )}
     </div>
   );
@@ -916,7 +893,7 @@ function Composer({
   return (
     <Modal
       title={
-        readOnly ? "View shared outfit" : outfit ? "Edit outfit" : "New outfit"
+        readOnly ? t("main-view-shared-outfit") : outfit ? t("main-edit-outfit") : t("main-new-outfit")
       }
       onClose={requestClose}
       busy={busy}
@@ -947,26 +924,22 @@ function Composer({
         }}
       >
         <label>
-          Outfit name
-          <input
+          {t("main-outfit-name")}<input
             required
             readOnly={readOnly}
             maxLength={160}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Sunday at the flower market"
+            placeholder={t("main-sunday-at-the-flower-market")}
           />
         </label>
         {readOnly && (
           <p className="inline-notice">
-            Shared by {outfit?.ownerName || "another account"}. Changes are
-            managed by the owner.
-          </p>
+            {t("main-shared-outfit", { owner: outfit?.ownerName || t("main-another-account") })}</p>
         )}
         <div className="two-col">
           <label>
-            Occasion (optional)
-            <input
+            {t("main-occasion-optional")}<input
               value={occasion}
               readOnly={readOnly}
               onChange={(e) => setOccasion(e.target.value)}
@@ -974,8 +947,7 @@ function Composer({
             />
           </label>
           <label>
-            Notes (optional)
-            <textarea
+            {t("main-notes-optional")}<textarea
               rows={2}
               value={notes}
               readOnly={readOnly}
@@ -988,8 +960,7 @@ function Composer({
           <div className="preview-panel">
             <Silhouette items={chosen} />
             <p className="hint">
-              Illustrative composition. Fit, drape & colors may differ.
-            </p>
+              {t("main-illustrative-composition-fit-drape-colors")}</p>
             {chosen
               .filter((i) => category(i.categoryId)?.slot === "cosmetic")
               .map((i) => (
@@ -1001,27 +972,24 @@ function Composer({
           </div>
           <div>
             <p className="muted">
-              {readOnly ? "Outfit pieces" : "Choose pieces from your closet"}{" "}
+              {readOnly ? t("main-outfit-pieces") : t("main-choose-pieces-from-your-closet")}{" "}
               <span className="count">{ids.length}</span>
             </p>
             <label>
-              Find a piece
-              <input
+              {t("main-find-a-piece")}<input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Name, category or tag"
+                placeholder={t("main-name-category-or-tag")}
               />
             </label>
             <div className="composer-items">
               {!!items.length && !pickerItems.length && (
                 <p className="hint">
-                  No pieces match this search. Try another name, category or
-                  tag.
-                </p>
+                  {t("main-no-pieces-match-this-search")}</p>
               )}
               {items.length === 0 && (
-                <p>Add a few pieces to your closet first.</p>
+                <p>{t("main-add-a-few-pieces-to")}</p>
               )}
               {pickerItems.map((i) => (
                 <button
@@ -1050,7 +1018,7 @@ function Composer({
                   <span>
                     <strong>{i.name}</strong>
                     <small>
-                      {category(i.categoryId)?.label || "Uncategorized"}
+                      {category(i.categoryId)?.label || t("main-uncategorized")}
                       {i.status !== "active" ? " · " + i.status : ""}
                     </small>
                   </span>
@@ -1071,11 +1039,9 @@ function Composer({
         )}
         {confirmClose && (
           <div className="inline-notice discard-notice" role="alert">
-            <strong>You have unsaved changes.</strong>
+            <strong>{t("main-you-have-unsaved-changes")}</strong>
             <p>
-              Keep editing, or discard this draft's changes. Saved inventory
-              stays unchanged.
-            </p>
+              {t("main-keep-editing-or-discard-this")}</p>
             <div className="button-row">
               <button
                 type="button"
@@ -1091,32 +1057,30 @@ function Composer({
                     ?.focus();
                 }}
               >
-                Keep editing
-              </button>
+                {t("main-keep-editing")}</button>
               <button
                 type="button"
                 className="button danger"
                 disabled={busy}
                 onClick={onClose}
               >
-                Discard changes
-              </button>
+                {t("main-discard-changes")}</button>
             </div>
           </div>
         )}
         <div className="modal-footer">
-          <span>{chosen.length} pieces selected · maximum 30</span>
+          <span>{t("main-x-pieces-selected-maximum-30", { length: chosen.length })}</span>
           <button
             type="button"
             className="button secondary"
             onClick={requestClose}
             disabled={busy}
           >
-            {readOnly ? "Close" : "Cancel"}
+            {readOnly ? t("main-close") : t("main-cancel")}
           </button>
           {!readOnly && (
             <button className="button primary" disabled={busy}>
-              {busy ? "Saving…" : "Save outfit"}
+              {busy ? t("main-saving") : t("main-save-outfit")}
               <Bookmark size={16} />
             </button>
           )}
@@ -1151,14 +1115,15 @@ function SettingsPanel({
     <div className="settings-workspace">
       <SectionTabs
         id="settings"
-        label="Settings section"
+        label={t("settings-section")}
         options={[
-          ["appearance", "Appearance"],
-          ["sync", "Sync & devices"],
-          ["data", "Data"],
-          ["backups", "Backups"],
-          ["measurements", "Measurements"],
-          ["about", "About"],
+          ["appearance", t("settings-tab-appearance")],
+          ["sync", t("settings-tab-sync")],
+          ["sharing", t("settings-tab-sharing")],
+          ["data", t("settings-tab-data")],
+          ["backups", t("settings-tab-backups")],
+          ["measurements", t("settings-tab-measurements")],
+          ["about", t("settings-tab-about")],
         ]}
         value={tab}
         onChange={setTab}
@@ -1171,16 +1136,15 @@ function SettingsPanel({
         {tab === "backups" && <BackupSettings onChanged={onChanged} />}
         {tab === "appearance" && (
           <section className="settings-card">
-            <h2>Appearance</h2>
+            <h2>{t("main-appearance")}</h2>
             <ThemePicker allowDefaultControls />
             <p className="hint">
-              Saved on this device. Black is the default; Match system follows
-              your device's light or dark setting.
-            </p>
+              {t("main-saved-on-this-device-black")}</p>
           </section>
         )}
         {tab === "sync" && <SyncSettings notify={notify} onChanged={onChanged} />}
         {tab === "about" && <About notify={notify} />}
+        {tab === "sharing" && <SharingSettings notify={notify} />}
 
         {tab === "data" && (
           <InventorySettings
@@ -1193,11 +1157,9 @@ function SettingsPanel({
           <>
             <section className="settings-card">
               <span className="eyebrow"></span>
-              <h2>Your measurements</h2>
+              <h2>{t("main-your-measurements")}</h2>
               <p className="muted">
-                Entirely optional. Your closet and outfit suggestions work
-                without these. Values are for reference, not a fit guarantee.
-              </p>
+                {t("main-entirely-optional-your-closet-and")}</p>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -1212,7 +1174,7 @@ function SettingsPanel({
                       }),
                     });
                     setProfile(r.data);
-                    notify("Measurements saved.");
+                    notify(t("main-measurements-saved"));
                   } catch (e) {
                     notify((e as Error).message);
                   } finally {
@@ -1221,15 +1183,14 @@ function SettingsPanel({
                 }}
               >
                 <label>
-                  Display units
-                  <select
+                  {t("main-display-units")}<select
                     value={profile.unit}
                     onChange={(e) =>
                       setProfile({ ...profile, unit: e.target.value })
                     }
                   >
-                    <option value="cm">Centimeters</option>
-                    <option value="in">Inches</option>
+                    <option value="cm">{t("main-centimeters")}</option>
+                    <option value="in">{t("main-inches")}</option>
                   </select>
                 </label>
                 <div className="two-col">
@@ -1272,18 +1233,15 @@ function SettingsPanel({
                   ))}
                 </div>
                 <p className="hint">
-                  Chest, waist & hip are body circumferences. Other values are
-                  lengths; all are stored internally in millimeters.
-                </p>
+                  {t("main-chest-waist-hip-are-body")}</p>
                 <div className="button-row">
                   <button className="button primary" disabled={busy}>
-                    Save measurements
-                  </button>
+                    {t("main-save-measurements")}</button>
                   <button
                     className="text-button"
                     type="button"
                     onClick={async () => {
-                      if (!window.confirm("Delete all body measurements?"))
+                      if (!window.confirm(t("main-delete-all-body-measurements")))
                         return;
                       try {
                         setProfile(
@@ -1294,14 +1252,13 @@ function SettingsPanel({
                             })
                           ).data,
                         );
-                        notify("Measurements deleted.");
+                        notify(t("main-measurements-deleted"));
                       } catch (e) {
                         notify((e as Error).message);
                       }
                     }}
                   >
-                    Delete measurements
-                  </button>
+                    {t("main-delete-measurements")}</button>
                 </div>
               </form>
             </section>
@@ -1311,12 +1268,9 @@ function SettingsPanel({
           <div>
             <section className="settings-card">
               <span className="eyebrow"></span>
-              <h2>Export & restore</h2>
+              <h2>{t("main-export-restore")}</h2>
               <p className="muted">
-                Download your items, outfits, measurements and photos together as
-                an encrypted file. Your paired devices can open it; set a recovery
-                passphrase under Backups to open it anywhere.
-              </p>
+                {t("main-download-your-items-outfits-measurements")}</p>
               <button
                 className="button secondary"
                 disabled={busy}
@@ -1338,13 +1292,11 @@ function SettingsPanel({
                 }}
               >
                 <Download size={17} />
-                Export collection
-              </button>
+                {t("main-export-collection")}</button>
               <hr />
               <label className="button secondary">
                 <Upload size={17} />
-                Choose backup to restore
-                <input
+                {t("main-choose-backup-to-restore")}<input
                   className="visually-hidden"
                   type="file"
                   accept=".fqbackup,application/json,.json,.gz,application/gzip,application/octet-stream"
@@ -1373,10 +1325,9 @@ function SettingsPanel({
               {preview && (
                 <div className="restore-preview">
                   <strong>
-                    {preview.items} items · {preview.outfits} outfits
-                  </strong>
+                    {t("main-x-items-x-outfits", { items: preview.items, outfits: preview.outfits })}</strong>
                   <p>{preview.message}</p>
-                  <p>{preview.conflicts} existing item IDs will be kept.</p>
+                  <p>{t("main-x-existing-item-ids-will", { conflicts: preview.conflicts })}</p>
                   <button
                     className="button primary"
                     disabled={busy}
@@ -1387,7 +1338,7 @@ function SettingsPanel({
                           method: "POST",
                           body: JSON.stringify({ token: preview.token }),
                         });
-                        notify(`${r.data.imported} records restored.`);
+                        notify(t("main-x-records-restored", { imported: r.data.imported }));
                         setPreview(null);
                         await onChanged();
                       } catch (e) {
@@ -1397,8 +1348,7 @@ function SettingsPanel({
                       }
                     }}
                   >
-                    Confirm merge restore
-                  </button>
+                    {t("main-confirm-merge-restore")}</button>
                 </div>
               )}
             </section>
@@ -1459,7 +1409,7 @@ function App() {
     [fitFeedback, setFitFeedback] = useState(""),
     [outfitQuery, setOutfitQuery] = useState(""),
     [occasion, setOccasion] = useState("Everyday"),
-    [style, setStyle] = useState("Any style"),
+    [style, setStyle] = useState("Any style"), // i18n-ignore (value the core understands)
     [generated, setGenerated] = useState<any>(null),
     [locked, setLocked] = useState<string[]>([]),
     [error, setError] = useState(""),
@@ -1628,7 +1578,7 @@ function App() {
     return (
       <div className="boot">
         <Shirt />
-        <p>Opening your closet…</p>
+        <p>{t("main-opening-your-closet")}</p>
       </div>
     );
   if (!ready)
@@ -1667,61 +1617,55 @@ function App() {
   const current = items.filter((i) => generated?.itemIds.includes(i.id));
   const active = items.filter((i) => i.status !== "archived");
   const tabs = [
-    ["all", "All pieces"],
-    ["tops", "Tops"],
-    ["bottoms", "Lower half"],
-    ["onepiece", "Dresses"],
-    ["outerwear", "Jackets / coats"],
-    ["footwear", "Shoes"],
-    ["accessories", "Accessories"],
-    ["cosmetics", "Beauty"],
+    ["all", t("closet-filter-all")],
+    ["tops", t("closet-filter-tops")],
+    ["bottoms", t("closet-filter-bottoms")],
+    ["onepiece", t("closet-filter-onepiece")],
+    ["outerwear", t("closet-filter-outerwear")],
+    ["footwear", t("closet-filter-footwear")],
+    ["accessories", t("closet-filter-accessories")],
+    ["cosmetics", t("closet-filter-cosmetics")],
   ];
   const titles: Record<string, [string, string]> = {
-    Closet: [
-      "Closet",
-      `${active.length} ${active.length === 1 ? "item" : "items"}`,
-    ],
-    Today: ["Outfit generator", "Choose an occasion and style."],
-    Inspiration: ["Inspiration", "Explore looks, clothing and beauty."],
-    Outfits: ["Outfits", `${outfits.length} saved`],
-    Settings: ["Settings", ""],
-    Management: ["Settings", ""],
+    Closet: [t("nav-closet"), t("page-closet-count", { count: active.length })],
+    Today: [t("page-today-title"), t("page-today-subtitle")],
+    Inspiration: [t("nav-inspiration"), t("page-inspiration-subtitle")],
+    Outfits: [t("nav-outfits"), t("page-outfits-count", { count: outfits.length })],
+    Settings: [t("nav-settings"), ""],
+    Management: [t("nav-settings"), ""],
   };
   return (
     <div className="app">
       <button className="skip-link" onClick={() => headingRef.current?.focus()}>
-        Skip to workspace
-      </button>
+        {t("main-skip-to-workspace")}</button>
       <CommandPalette
         commands={[
           ...["Closet", "Today", "Outfits", "Inspiration", "Settings"].map(
-            (p) => ({ id: "go-" + p, label: "Go to " + p, run: () => setPage(p) }),
+            (p) => ({ id: "go-" + p, label: t("command-go-to", { page: t("nav-" + p.toLowerCase()) }), run: () => setPage(p) }),
           ),
-          { id: "add-item", label: "Add an item", hint: "Closet", run: () => (setPage("Closet"), setEditItem(null)) },
-          { id: "new-outfit", label: "New outfit", run: () => (setPage("Outfits"), setInitial([]), setEditOutfit(null)) },
-          { id: "sync", label: "Sync now", run: () => syncNow().then(() => (notify("Synced."), load())).catch((e) => notify(e.message)) },
-          { id: "lock", label: "Lock closet", run: () => api("/auth/logout", { method: "POST" }).then(() => setReady(false)) },
+          { id: "add-item", label: t("command-add-item"), hint: t("nav-closet"), run: () => (setPage("Closet"), setEditItem(null)) },
+          { id: "new-outfit", label: t("command-new-outfit"), run: () => (setPage("Outfits"), setInitial([]), setEditOutfit(null)) },
+          { id: "sync", label: t("command-sync"), run: () => syncNow().then(() => (notify(t("main-synced")), load())).catch((e) => notify(e.message)) },
+          { id: "lock", label: t("command-lock"), run: () => api("/auth/logout", { method: "POST" }).then(() => setReady(false)) },
         ]}
       />
       {updateReady && (
         <div className="update-banner" role="status">
-          A new version is ready.{" "}
-          <button className="button primary small" onClick={applyUpdate}>
-            Reload
-          </button>
+          {t("main-a-new-version-is-ready")}<button className="button primary small" onClick={applyUpdate}>
+            {t("main-reload")}</button>
         </div>
       )}
       {mobileNav && (
         <button
           className="navigation-backdrop"
-          aria-label="Dismiss navigation"
+          aria-label={t("main-dismiss-navigation")}
           onClick={() => setMobileNav(false)}
         />
       )}
       <aside
         ref={navigationRef}
         id="workspace-navigation"
-        aria-label="Workspace navigation"
+        aria-label={t("main-workspace-navigation")}
         role={mobileNav ? "dialog" : undefined}
         aria-modal={mobileNav || undefined}
         className={mobileNav ? "sidebar mobile-open" : "sidebar"}
@@ -1735,16 +1679,16 @@ function App() {
           }}
         >
           <img className="brand-icon" src="/icon.svg" alt="" width="28" height="28" />
-          fashionably<span>quick</span>
+          {t("main-fashionably")}<span>{t("main-quick")}</span>
         </a>
         <button
           className="icon-button mobile-close"
-          aria-label="Close menu"
+          aria-label={t("main-close-menu")}
           onClick={() => setMobileNav(false)}
         >
           <X size={18} />
         </button>
-        <span className="nav-caption">WORKSPACE</span>
+        <span className="nav-caption">{t("main-workspace")}</span>
         <nav>
           {[
             { name: "Today", icon: Sparkles },
@@ -1780,8 +1724,7 @@ function App() {
             }}
           >
             <Settings size={18} />
-            Settings
-          </button>
+            {t("main-settings")}</button>
           <div className="profile">
             <span className="avatar">
               {accountLabel.charAt(0).toUpperCase()}
@@ -1790,13 +1733,13 @@ function App() {
               <strong>{accountLabel}</strong>
               <small>
                 <span className="status-dot" />{" "}
-                {syncState().enabled ? "Synced closet" : "On this device"}
+                {syncState().enabled ? t("main-synced-closet") : t("main-on-this-device")}
               </small>
             </div>
             <button
               className="icon-button"
-              aria-label="Lock closet"
-              title="Lock closet"
+              aria-label={t("main-lock-closet")}
+              title={t("main-lock-closet")}
               onClick={async () => {
                 try {
                   await api("/auth/logout", { method: "POST" });
@@ -1804,7 +1747,7 @@ function App() {
                   setMobileNav(false);
                   setPlan(defaultPlan);
                   setOccasion("Everyday");
-                  setStyle("Any style");
+                  setStyle("Any style"); // i18n-ignore (value)
                   setOutfitQuery("");
                   setQuery("");
                   setFilter("all");
@@ -1831,7 +1774,7 @@ function App() {
         <header className="topbar">
           <button
             className="icon-button mobile-menu"
-            aria-label="Toggle navigation"
+            aria-label={t("main-toggle-navigation")}
             aria-expanded={mobileNav}
             aria-controls="workspace-navigation"
             onClick={() => setMobileNav(!mobileNav)}
@@ -1839,8 +1782,8 @@ function App() {
             <Menu />
           </button>
           <span>
-            Workspace <span className="breadcrumb">/</span>{" "}
-            <strong>{page === "Closet" ? "My closet" : page}</strong>
+            {t("main-workspace-2")}{" "}<span className="breadcrumb">/</span>{" "}
+            <strong>{page === "Closet" ? t("main-my-closet") : page}</strong>
           </span>
         </header>
         <main className="content">
@@ -1864,14 +1807,14 @@ function App() {
                   }}
                 >
                   <Plus size={17} />
-                  {page === "Outfits" ? "New outfit" : "Add item"}
+                  {page === "Outfits" ? t("main-new-outfit") : t("main-add-item")}
                 </button>
               )}
           </div>
           {error && (
             <div className="error" role="alert">
               {error}
-              <button onClick={load}>Retry</button>
+              <button onClick={load}>{t("main-retry")}</button>
             </div>
           )}
           {page === "Closet" && (
@@ -1879,7 +1822,7 @@ function App() {
               <div className="collection-heading">
                 <div>
                   <h2>
-                    Inventory <span className="count">{active.length}</span>
+                    {t("main-inventory")}{" "}<span className="count">{active.length}</span>
                   </h2>
                   <p></p>
                 </div>
@@ -1888,24 +1831,21 @@ function App() {
                     className={availability === "available" ? "selected" : ""}
                     onClick={() => setAvailability("available")}
                   >
-                    Current
-                  </button>
+                    {t("main-current")}</button>
                   <button
                     className={availability === "favorites" ? "selected" : ""}
                     onClick={() => setAvailability("favorites")}
                   >
-                    Favorites
-                  </button>
+                    {t("main-favorites")}</button>
                   <button
                     className={availability === "all" ? "selected" : ""}
                     onClick={() => setAvailability("all")}
                   >
-                    Including archived
-                  </button>
+                    {t("main-including-archived")}</button>
                 </div>
               </div>
               <div className="collection-controls">
-                <div className="tabs" role="group" aria-label="Category">
+                <div className="tabs" role="group" aria-label={t("main-category")}>
                   {tabs.map(([id, label]) => (
                     <button
                       key={id}
@@ -1920,8 +1860,8 @@ function App() {
                   <label className="search">
                     <Search size={16} />
                     <input
-                      placeholder="Find a piece…"
-                      aria-label="Search your closet"
+                      placeholder={t("main-find-a-piece-2")}
+                      aria-label={t("main-search-your-closet")}
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                     />
@@ -1929,7 +1869,7 @@ function App() {
                       <button
                         className="icon-button"
                         onClick={() => setQuery("")}
-                        aria-label="Clear search"
+                        aria-label={t("main-clear-search")}
                       >
                         <X size={14} />
                       </button>
@@ -1938,13 +1878,13 @@ function App() {
                   <label className="sort">
                     <SlidersHorizontal size={15} />
                     <select
-                      aria-label="Sort pieces"
+                      aria-label={t("main-sort-pieces")}
                       value={sort}
                       onChange={(e) => setSort(e.target.value)}
                     >
-                      <option value="newest">Newest first</option>
-                      <option value="name">Name A–Z</option>
-                      <option value="favorites">Favorites first</option>
+                      <option value="newest">{t("main-newest-first")}</option>
+                      <option value="name">{t("main-name-a-z")}</option>
+                      <option value="favorites">{t("main-favorites-first")}</option>
                     </select>
                   </label>
                 </div>
@@ -1952,12 +1892,11 @@ function App() {
               <div className="results-line">
                 <span>
                   {loading
-                    ? "Opening your collection…"
-                    : `${visible.length} ${visible.length === 1 ? "piece" : "pieces"} in view`}
+                    ? t("main-opening-your-collection")
+                    : t("main-pieces-in-view", { count: visible.length })}
                 </span>
                 <span>
-                  <LockKeyhole size={12} /> Local inventory
-                </span>
+                  <LockKeyhole size={12} /> {" "}{t("main-local-inventory")}</span>
               </div>
               {visible.length > 0 ? (
                 <div className="inventory-grid">
@@ -2008,7 +1947,7 @@ function App() {
                           <ItemPicture item={i} />
                         </button>
                         <span className="card-category">
-                          {category(i.categoryId)?.label || "Your piece"}
+                          {category(i.categoryId)?.label || t("main-your-piece")}
                         </span>
                       </div>
                       <div className="item-info">
@@ -2016,17 +1955,17 @@ function App() {
                         <span
                           className="color-dot"
                           style={{ background: i.color }}
-                          title={"Main color " + i.color}
+                          title={t("main-main-color-x", { color: i.color })}
                         />
                         <p>
                           {[i.brand, i.size || i.shade]
                             .filter(Boolean)
-                            .join(" · ") || "No brand or size"}
+                            .join(" · ") || t("main-no-brand-or-size")}
                         </p>
                         <div className="card-tags">
                           <span>
-                            {i.ownerName || "My inventory"}
-                            {i.readOnly ? " · shared" : ""}
+                            {i.ownerName || t("main-my-inventory")}
+                            {i.readOnly ? t("main-shared") : ""}
                           </span>
                           {i.styles.slice(0, 2).map((s) => (
                             <span key={s}>{s}</span>
@@ -2046,14 +1985,14 @@ function App() {
                   </div>
                   <span className="eyebrow">
                     {items.length
-                      ? "LET’S TRY SOMETHING ELSE"
-                      : "EVERY GREAT CLOSET STARTS WITH ONE PIECE"}
+                      ? t("main-let-s-try-something-else")
+                      : t("main-every-great-closet-starts-with")}
                   </span>
-                  <h2>{items.length ? "No pieces found." : "No items yet."}</h2>
+                  <h2>{items.length ? t("main-no-pieces-found") : t("main-no-items-yet")}</h2>
                   <p>
                     {items.length
-                      ? "Try a different search or clear your filters."
-                      : "Add clothing or cosmetics to your inventory."}
+                      ? t("main-try-a-different-search-or")
+                      : t("main-add-clothing-or-cosmetics-to")}
                   </p>
                   <button
                     className="button primary"
@@ -2066,7 +2005,7 @@ function App() {
                     }}
                   >
                     <Plus size={16} />
-                    {items.length ? "Clear filters" : "Add item"}
+                    {items.length ? t("main-clear-filters") : t("main-add-item")}
                   </button>
                 </section>
               )}
@@ -2077,7 +2016,7 @@ function App() {
               <section className="settings-card generation-controls">
                 <fieldset className="generation-fields" disabled={generating}>
                   <div className="generation-heading">
-                    <h2>Build a look</h2>{" "}
+                    <h2>{t("main-build-a-look")}</h2>{" "}
                     <button
                       className="button primary"
                       disabled={loading || generating}
@@ -2120,10 +2059,10 @@ function App() {
                     >
                       <Sparkles size={17} />
                       {generating
-                        ? "Generating…"
+                        ? t("main-generating")
                         : generated
-                          ? "Regenerate"
-                          : "Generate"}
+                          ? t("main-regenerate")
+                          : t("main-generate")}
                     </button>
                   </div>
                   {fitFeedback && (
@@ -2133,8 +2072,7 @@ function App() {
                   )}
                   <div className="two-col generation-context">
                     <label>
-                      Occasion
-                      <select
+                      {t("main-occasion")}<select
                         value={occasion}
                         onChange={(e) => {
                           setOccasion(e.target.value);
@@ -2143,9 +2081,9 @@ function App() {
                         }}
                       >
                         {[
-                          "Everyday",
+                          "Everyday", // i18n-ignore (occasion values items store; labels below)
                           "Work",
-                          "Date night",
+                          "Date night", // i18n-ignore (value)
                           "Party",
                           "Wedding",
                           "Outdoors",
@@ -2153,13 +2091,14 @@ function App() {
                           "Exercise",
                           "Lounge",
                         ].map((s) => (
-                          <option key={s}>{s}</option>
+                          <option key={s} value={s}>
+                            {t("occasion-" + s.toLowerCase().replace(" ", "-"))}
+                          </option>
                         ))}
                       </select>
                     </label>
                     <label>
-                      Style
-                      <select
+                      {t("main-style")}<select
                         value={style}
                         onChange={(e) => {
                           setStyle(e.target.value);
@@ -2167,8 +2106,10 @@ function App() {
                           setFitFeedback("");
                         }}
                       >
-                        {["Any style", ...styles].map((s) => (
-                          <option key={s}>{s}</option>
+                        {["Any style", ...styles].map((s) => ( // i18n-ignore (value)
+                          <option key={s} value={s}>
+                            {s === "Any style" ? t("style-any") : t("style-" + s.toLowerCase())} {/* i18n-ignore */}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -2186,25 +2127,21 @@ function App() {
                     }}
                   />
                   <p className="hint">
-                    We use the occasion and style tags you’ve given your pieces.
-                    Add tags for more personal results.
-                  </p>
+                    {t("main-we-use-the-occasion-and")}</p>
 
                   {generated && (
                     <>
                       <hr />
                       <strong>
                         {generated.status === "complete"
-                          ? "Complete outfit"
+                          ? t("main-complete-outfit")
                           : generated.status === "noMatch"
-                            ? "Your closet needs a few pieces."
-                            : "Partial outfit"}
+                            ? t("main-your-closet-needs-a-few")
+                            : t("main-partial-outfit")}
                       </strong>
                       {generated.missing.length > 0 && (
                         <p className="hint">
-                          Missing: {formatMissing(generated.missing)}. Add item
-                          or finish this look yourself.
-                        </p>
+                          {t("main-missing-finish", { missing: formatMissing(generated.missing) })}</p>
                       )}
                       {generated.reasons.map((s: string) => (
                         <p className="reason" key={s}>
@@ -2218,16 +2155,15 @@ function App() {
               </section>
               <section className="look-result">
                 <div className="look-preview">
-                  <span className="eyebrow">PREVIEW</span>
+                  <span className="eyebrow">{t("main-preview")}</span>
                   <Silhouette items={current} />
                   <p className="hint">
-                    Illustrative composition, not a fit prediction.
-                  </p>
+                    {t("main-illustrative-composition-not-a-fit")}</p>
                 </div>
                 <div className="look-pieces">
-                  <h3>Selected items</h3>
+                  <h3>{t("main-selected-items")}</h3>
                   {current.length === 0 ? (
-                    <p className="muted">No result yet.</p>
+                    <p className="muted">{t("main-no-result-yet")}</p>
                   ) : (
                     current.map((i) => (
                       <div className="look-piece" key={i.id}>
@@ -2245,8 +2181,8 @@ function App() {
                           }
                           title={
                             locked.includes(i.id)
-                              ? "Unlock piece"
-                              : "Keep this piece in the next suggestion"
+                              ? t("main-unlock-piece")
+                              : t("main-keep-this-piece-in-the")
                           }
                           aria-label={
                             (locked.includes(i.id) ? "Unlock " : "Lock ") +
@@ -2279,8 +2215,7 @@ function App() {
                         }}
                       >
                         <Bookmark size={16} />
-                        Make it an outfit
-                      </button>
+                        {t("main-make-it-an-outfit")}</button>
                       <button
                         className="button secondary"
                         onClick={async () => {
@@ -2292,14 +2227,13 @@ function App() {
                                 itemIds: generated.itemIds,
                               }),
                             });
-                            notify("Today’s look recorded.");
+                            notify(t("main-today-s-look-recorded"));
                           } catch (e) {
                             notify((e as Error).message);
                           }
                         }}
                       >
-                        <Check size={16} />I wore this
-                      </button>
+                        <Check size={16} />{t("main-i-wore-this")}</button>
                     </div>
                   )}
                 </div>
@@ -2311,24 +2245,21 @@ function App() {
               <>
                 <div className="outfit-toolbar">
                   <label>
-                    Search outfits
-                    <input
+                    {t("main-search-outfits")}<input
                       type="search"
                       value={outfitQuery}
                       onChange={(e) => setOutfitQuery(e.target.value)}
-                      placeholder="Name, occasion or owner"
+                      placeholder={t("main-name-occasion-or-owner")}
                     />
                   </label>
                   <span className="hint" role="status">
-                    {filteredOutfits.length} of {outfits.length} outfits
-                  </span>
+                    {t("main-x-of-x-outfits", { length: filteredOutfits.length, length2: outfits.length })}</span>
                   {outfitQuery && (
                     <button
                       className="button secondary"
                       onClick={() => setOutfitQuery("")}
                     >
-                      Clear search
-                    </button>
+                      {t("main-clear-search")}</button>
                   )}
                 </div>
                 <div className="outfits-grid">
@@ -2346,12 +2277,11 @@ function App() {
                       <div>
                         <h3>{o.name}</h3>
                         <p className="hint">
-                          {o.ownerName || "My outfits"}
-                          {o.readOnly ? " · shared" : ""}
+                          {o.ownerName || t("main-my-outfits")}
+                          {o.readOnly ? t("main-shared") : ""}
                         </p>
                         <p className="muted">
-                          {o.itemIds.length} pieces ·{" "}
-                          {o.occasion || "Any occasion"}
+                          {t("main-x-pieces", { length: o.itemIds.length })}{o.occasion || t("main-any-occasion")}
                         </p>
                         {((o.missingItems?.length || 0) > 0 ||
                           o.itemIds.some(
@@ -2361,24 +2291,23 @@ function App() {
                               ),
                           )) && (
                           <p className="hint">
-                            Some items are missing, unavailable or archived.
-                          </p>
+                            {t("main-some-items-are-missing-unavailable")}</p>
                         )}
                         <div className="button-row">
                           <button
                             className="text-button"
                             onClick={() => setEditOutfit(o)}
                           >
-                            Open outfit <ArrowUpRight size={15} />
+                            {t("main-open-outfit")}{" "}<ArrowUpRight size={15} />
                           </button>
                           {!o.readOnly && (
                             <button
                               className="icon-button"
-                              aria-label={"Delete " + o.name}
+                              aria-label={t("main-delete-x", { name: o.name })}
                               onClick={async () => {
                                 if (
                                   !confirm(
-                                    "Delete this saved outfit? Your items will stay in your closet.",
+                                    t("main-delete-this-saved-outfit-your"),
                                   )
                                 )
                                   return;
@@ -2403,9 +2332,7 @@ function App() {
                 </div>
                 {!filteredOutfits.length && (
                   <p className="inline-notice">
-                    No outfits match this search. Clear it to see your saved
-                    looks.
-                  </p>
+                    {t("main-no-outfits-match-this-search")}</p>
                 )}
               </>
             ) : (
@@ -2414,10 +2341,9 @@ function App() {
                   <Bookmark />
                 </div>
                 <span className="eyebrow"></span>
-                <h2>No outfits yet.</h2>
+                <h2>{t("main-no-outfits-yet")}</h2>
                 <p>
-                  Choose items from your closet and save a look to wear again.
-                </p>
+                  {t("main-choose-items-from-your-closet")}</p>
                 <button
                   className="button primary"
                   onClick={() => {
@@ -2426,8 +2352,7 @@ function App() {
                   }}
                 >
                   <Plus size={16} />
-                  Create outfit
-                </button>
+                  {t("main-create-outfit")}</button>
               </section>
             ))}
           <div hidden={page !== "Inspiration"}>
@@ -2460,7 +2385,7 @@ function App() {
           <CheckCircle2 size={18} />
           <span>{message}</span>
           <button
-            aria-label="Dismiss notification"
+            aria-label={t("main-dismiss-notification")}
             onClick={() => setMessage("")}
           >
             <X size={16} />

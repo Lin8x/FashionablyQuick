@@ -15,6 +15,9 @@
 //! revocation = "FQX1" | u16 signature length | signature ("share-revoke") | share ID
 //! ```
 //!
+//! Queued for the relay as `share-key:<friend device>`, `share:<share id>` and
+//! `share-revoke:<share id>` ([`Replica::outgoing`]).
+//!
 //! Shares never include measurements, wear history or preferences. Outfits bring the items and
 //! photos they show. Revoking stops new packages and asks the friend's app to delete its copy;
 //! nothing can make a friend forget what they already saw.
@@ -235,7 +238,7 @@ impl Replica {
             let rest = [id.as_bytes(), &sealed].concat();
             let sig = self.identity.sign("share-invite", &rest)?.to_bytes();
             let invite = [&(sig.len() as u32).to_be_bytes()[..], &sig, &rest].concat();
-            self.queue_message("share-key", &invite)?;
+            self.queue_message(&format!("share-key:{}", device_id(friend)), &invite)?;
         }
         self.publish_share(&id)?;
         Ok(id)
@@ -303,7 +306,7 @@ impl Replica {
         ]
         .concat();
         let sig = self.identity.sign("share-package", &rest)?.to_bytes();
-        self.queue_message("share", &signed(PACKAGE_MAGIC, &sig, &rest))?;
+        self.queue_message(&format!("share:{id}"), &signed(PACKAGE_MAGIC, &sig, &rest))?;
         Ok(())
     }
 
@@ -318,7 +321,10 @@ impl Replica {
             .identity
             .sign("share-revoke", id.as_bytes())?
             .to_bytes();
-        self.queue_message("share-revoke", &signed(REVOKE_MAGIC, &sig, id.as_bytes()))?;
+        self.queue_message(
+            &format!("share-revoke:{id}"),
+            &signed(REVOKE_MAGIC, &sig, id.as_bytes()),
+        )?;
         Ok(())
     }
 

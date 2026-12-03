@@ -1,13 +1,8 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api } from "./api";
-export const themes = [
-  ["black", "Black"],
-  ["system", "Match system"],
-  ["dark", "Dark"],
-  ["midnight", "Midnight"],
-  ["forest", "Forest"],
-  ["light", "Light"],
-];
+// Theme IDs; labels come from the catalog as theme-<id>.
+export const themes = ["black", "system", "dark", "midnight", "forest", "light"].map((id) => [id, t("theme-" + id)]);
 let systemListener: (() => void) | null = null;
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
 export function applyAppearance(value: any) {
@@ -72,7 +67,7 @@ export function ThemePicker({
     applyAppearance(next);
     try {
       await api("/appearance", { method: "PUT", body: JSON.stringify(next) });
-      setMessage("Appearance saved for your account.");
+      setMessage(t("controls-appearance-saved-for-your-account"));
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -80,8 +75,7 @@ export function ThemePicker({
   return (
     <div className="theme-options">
       <label>
-        Theme
-        <select
+        {t("controls-theme")}<select
           value={value.theme}
           onChange={(e) => save({ ...value, theme: e.target.value })}
         >
@@ -103,12 +97,10 @@ export function ThemePicker({
             save({ ...value, accents });
           }}
         />
-        Custom accent for this theme
-      </label>
+        {t("controls-custom-accent-for-this-theme")}</label>
       {value.accents[value.theme] && (
         <label>
-          Accent color
-          <input
+          {t("main-accent-color")}<input
             type="color"
             value={value.accents[value.theme]}
             onChange={(e) => {
@@ -124,8 +116,7 @@ export function ThemePicker({
       )}
       {value.accents[value.theme] && (
         <button className="button secondary" onClick={() => save(value)}>
-          Save accent color
-        </button>
+          {t("controls-save-accent-color")}</button>
       )}
       {defaults && (
         <button
@@ -138,14 +129,13 @@ export function ThemePicker({
               });
               setValue(defaults);
               applyAppearance(defaults);
-              setMessage("Using the administrator’s default.");
+              setMessage(t("controls-using-the-administrator-s-default"));
             } catch (e) {
               setMessage((e as Error).message);
             }
           }}
         >
-          Use installation default
-        </button>
+          {t("controls-use-installation-default")}</button>
       )}
       {admin && allowDefaultControls && (
         <button
@@ -157,14 +147,13 @@ export function ThemePicker({
                 body: JSON.stringify(value),
               });
               setDefaults(value);
-              setMessage("Default and login appearance updated.");
+              setMessage(t("controls-default-and-login-appearance-updated"));
             } catch (e) {
               setMessage((e as Error).message);
             }
           }}
         >
-          Set installation & login default
-        </button>
+          {t("controls-set-installation-login-default")}</button>
       )}
       {message && (
         <p role="status" className="hint">
@@ -198,12 +187,9 @@ export function InventorySettings({
     [error, setError] = useState("");
   return (
     <section className="settings-card">
-      <h2>Manage inventory</h2>
+      <h2>{t("controls-manage-inventory")}</h2>
       <p className="muted">
-        Export your collection below, or select items to permanently delete.
-        Cosmetics and archived items are included. Up to 1,000 items per
-        deletion.
-      </p>
+        {t("controls-export-your-collection-below-or")}</p>
       <div className="inventory-selection">
         <label className="check-label">
           <input
@@ -215,8 +201,7 @@ export function InventorySettings({
               setPreview(null);
             }}
           />
-          Select all ({items.length})
-        </label>
+          {t("controls-select-all-x", { length: items.length })}</label>
         <div className="selection-list">
           {items.map((i) => (
             <label key={i.id} className="check-label">
@@ -238,7 +223,7 @@ export function InventorySettings({
               </span>
             </label>
           ))}
-          {!items.length && <p className="muted">No items stored.</p>}
+          {!items.length && <p className="muted">{t("controls-no-items-stored")}</p>}
         </div>
       </div>
       <button
@@ -264,23 +249,19 @@ export function InventorySettings({
           }
         }}
       >
-        Review deletion ({selected.length})
-      </button>
+        {t("controls-review-deletion-x", { length: selected.length })}</button>
       {preview && (
         <div className="deletion-review">
           <h3>
-            Delete {preview.items.length} items and {preview.photoCount} photos?
-          </h3>
+            {t("controls-delete-x-items-and-x", { length: preview.items.length, photoCount: preview.photoCount })}</h3>
           <p>{preview.message}</p>
           {preview.outfits.length > 0 && (
             <p>
-              Affected outfits:{" "}
-              {preview.outfits.map((o: any) => o.name).join(", ")}.
+              {t("controls-affected-outfits")}{preview.outfits.map((o: any) => o.name).join(", ")}.
             </p>
           )}
           <label>
-            Type DELETE to confirm
-            <input
+            {t("controls-type-delete-to-confirm")}<input
               value={confirm}
               autoComplete="off"
               onChange={(e) => setConfirm(e.target.value)}
@@ -306,7 +287,7 @@ export function InventorySettings({
                   setConfirm("");
                   await onChanged();
                   notify(
-                    `${r.data.deleted} items deleted.${r.data.cleanupFailures ? " Some photo files could not be removed; check host storage permissions." : ""}`,
+                    t("controls-items-deleted", { count: r.data.deleted }),
                   );
                 } catch (e) {
                   setError((e as Error).message);
@@ -315,15 +296,13 @@ export function InventorySettings({
                 }
               }}
             >
-              Permanently delete
-            </button>
+              {t("controls-permanently-delete")}</button>
             <button
               className="button secondary"
               disabled={busy}
               onClick={() => setPreview(null)}
             >
-              Cancel
-            </button>
+              {t("main-cancel")}</button>
           </div>
         </div>
       )}

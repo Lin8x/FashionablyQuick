@@ -284,6 +284,21 @@ mod tests {
         assert!(missing.is_empty(), "missing English messages: {missing:?}");
     }
 
+    /// The web app's own catalog (i18n/en/web.ftl) parses and doesn't redefine core IDs.
+    #[test]
+    fn web_catalog_is_valid_and_separate() {
+        let web = include_str!("../../../i18n/en/web.ftl");
+        assert!(parse_errors(web).is_empty(), "{:?}", parse_errors(web));
+        let core: HashSet<_> = message_ids(source(FALLBACK_LOCALE).unwrap())
+            .into_iter()
+            .collect();
+        let mut seen = HashSet::new();
+        for id in message_ids(web) {
+            assert!(!core.contains(&id), "web.ftl redefines {id}");
+            assert!(seen.insert(id.clone()), "web.ftl defines {id} twice");
+        }
+    }
+
     #[test]
     fn catalog_is_send_and_sync() {
         fn check<T: Send + Sync>() {}

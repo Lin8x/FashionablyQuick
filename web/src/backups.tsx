@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Settings → Backups: encrypted backup files, automatic backups in this browser, and copies to
 // your own WebDAV, HTTP or S3-compatible storage.
 import { useEffect, useState } from "react";
@@ -40,29 +41,29 @@ async function localBackups(): Promise<{ name: string; size: number }[]> {
   return out.sort((a, b) => b.name.localeCompare(a.name));
 }
 
-async function upload(t: Target, name: string, bytes: Uint8Array) {
-  if (t.kind === "s3") {
-    const aws = new AwsClient({ accessKeyId: t.accessKey, secretAccessKey: t.secretKey, region: t.region || "us-east-1", service: "s3" });
-    const url = `${t.endpoint.replace(/\/$/, "")}/${t.bucket}/${(t.prefix || "").replace(/^\/|\/$/g, "")}${t.prefix ? "/" : ""}${name}`;
+async function upload(target: Target, name: string, bytes: Uint8Array) {
+  if (target.kind === "s3") {
+    const aws = new AwsClient({ accessKeyId: target.accessKey, secretAccessKey: target.secretKey, region: target.region || "us-east-1", service: "s3" });
+    const url = `${target.endpoint.replace(/\/$/, "")}/${target.bucket}/${(target.prefix || "").replace(/^\/|\/$/g, "")}${target.prefix ? "/" : ""}${name}`;
     const r = await aws.fetch(url, { method: "PUT", body: view(bytes) });
-    if (!r.ok) throw new Error(`The storage answered ${r.status}.`);
+    if (!r.ok) throw new Error(t("backups-the-storage-answered-x", { status: r.status }));
     return;
   }
   const headers: Record<string, string> = { "content-type": "application/octet-stream" };
-  if (t.username) headers.authorization = "Basic " + btoa(`${t.username}:${t.password || ""}`);
-  if (t.token) headers.authorization = "Bearer " + t.token;
-  const url = t.url.replace(/\/$/, "") + "/" + encodeURIComponent(name);
+  if (target.username) headers.authorization = "Basic " + btoa(`${target.username}:${target.password || ""}`);
+  if (target.token) headers.authorization = "Bearer " + target.token;
+  const url = target.url.replace(/\/$/, "") + "/" + encodeURIComponent(name);
   const r = await fetch(url, { method: "PUT", headers, body: view(bytes), credentials: "omit" });
-  if (!r.ok) throw new Error(`The storage answered ${r.status}.`);
+  if (!r.ok) throw new Error(t("backups-the-storage-answered-x", { status: r.status }));
 }
 
-async function testTarget(t: Target) {
+async function testTarget(target: Target) {
   try {
-    await upload(t, `fashionablyquick-connection-test-${Date.now()}.txt`, new TextEncoder().encode("FashionablyQuick connection test. You can delete this file.\n"));
+    await upload(target, `fashionablyquick-connection-test-${Date.now()}.txt`, new TextEncoder().encode("FashionablyQuick connection test. You can delete this file.\n"));
     return "Connected: a small test file was written.";
   } catch (e) {
     const m = (e as Error).message;
-    return m.startsWith("The storage")
+    return m.startsWith(t("backups-storage-answered-prefix"))
       ? m
       : "Couldn't reach it from this browser. The storage must allow this site (CORS) and use HTTPS. " + m;
   }
@@ -86,14 +87,14 @@ export async function runScheduledBackup(force = false): Promise<string | null> 
   for (const old of (await localBackups()).slice(Math.max(1, s.keep))) await dir.removeEntry(old.name);
   const targets = (await loadSecret<Target[]>("targets")) || [];
   const problems: string[] = [];
-  for (const t of targets.filter((t) => s.targets.includes(t.id))) {
+  for (const target of targets.filter((x) => s.targets.includes(x.id))) {
     try {
-      await upload(t, name, bytes);
+      await upload(target, name, bytes);
     } catch (e) {
-      problems.push(`${t.name}: ${(e as Error).message}`);
+      problems.push(`${target.name}: ${(e as Error).message}`);
     }
   }
-  const result = problems.length ? "Saved here; not sent to " + problems.join("; ") : "Saved" + (s.targets.length ? " and sent" : "");
+  const result = problems.length ? t("backups-saved-not-sent", { problems: problems.join("; ") }) : s.targets.length ? t("backups-saved-and-sent") : t("backups-saved");
   saveSchedule({ ...schedule(), last: new Date().toISOString(), lastResult: result });
   return result;
 }
@@ -137,36 +138,31 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
   return (
     <div>
       <section className="settings-card">
-        <h2>Backup file</h2>
-        <p className="muted">An encrypted copy of your whole closet, including photos. Any of your paired devices can open it; with a recovery passphrase, so can you on a new device.</p>
+        <h2>{t("backups-backup-file")}</h2>
+        <p className="muted">{t("backups-an-encrypted-copy-of-your")}</p>
         <label>
-          Recovery passphrase for this file (optional)
-          <input type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} />
+          {t("backups-recovery-passphrase-for-this-file")}<input type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} />
         </label>
         <Strength value={pass} />
         <div className="button-row">
           <button className="button primary" disabled={busy || (pass.length > 0 && pass.length < 12)} onClick={() => act(async () => download(await call("backup", pass || undefined), fileName()))}>
-            <Download size={16} /> Download backup
-          </button>
+            <Download size={16} /> {" "}{t("backups-download-backup")}</button>
           <button
             className="button secondary"
             disabled={busy || pass.length < 12}
-            onClick={() => act(async () => (await saveSecret("recovery", { passphrase: pass }), setMsg("Automatic backups will also open with this passphrase.")))}
+            onClick={() => act(async () => (await saveSecret("recovery", { passphrase: pass }), setMsg(t("backups-automatic-backups-will-also-open"))))}
           >
-            Use for automatic backups
-          </button>
+            {t("backups-use-for-automatic-backups")}</button>
         </div>
         <p className="hint">
-          {recovery ? "Automatic backups include your recovery passphrase slot." : "Automatic backups open only on your paired devices until you set a recovery passphrase."} Keep the passphrase somewhere safe; it can't be recovered.
-        </p>
+          {recovery ? t("backups-automatic-backups-include-your-recovery") : t("backups-automatic-backups-open-only-on")} {" "}{t("backups-keep-the-passphrase-somewhere-safe")}</p>
       </section>
 
       <section className="settings-card">
-        <h2>Restore</h2>
-        <p className="muted">Adds what's missing from a backup or a 0.1.0 export. Items you already have are kept as they are.</p>
+        <h2>{t("backups-restore")}</h2>
+        <p className="muted">{t("backups-adds-what-s-missing-from")}</p>
         <label className="button secondary">
-          <Upload size={16} /> Choose a backup file
-          <input
+          <Upload size={16} /> {" "}{t("backups-choose-a-backup-file")}<input
             className="visually-hidden"
             type="file"
             accept=".fqbackup,.json,.gz,application/json,application/gzip,application/octet-stream"
@@ -184,7 +180,7 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
                     return;
                   } catch (err) {
                     if (attempt > 2 || !/can't be opened|passphrase/i.test((err as Error).message)) throw err;
-                    p = window.prompt("This backup needs its recovery passphrase:") || undefined;
+                    p = window.prompt(t("backups-this-backup-needs-its-recovery")) || undefined;
                     if (!p) throw err;
                   }
                 }
@@ -195,47 +191,40 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
         {preview && file && (
           <div className="restore-preview">
             <strong>
-              {preview.items} items · {preview.outfits} outfits · {preview.photos} photos to add
-            </strong>
-            <p>{preview.identical} already here; {preview.conflicts} that differ are kept as you have them.</p>
-            <button className="button primary" disabled={busy} onClick={() => act(async () => (await call("restoreFrom", file.pass, "apply", undefined, file.bytes), setPreview(null), setMsg("Restored."), await onChanged()))}>
-              Add to my closet
-            </button>
+              {t("backups-x-items-x-outfits-x", { items: preview.items, outfits: preview.outfits, photos: preview.photos })}</strong>
+            <p>{t("backups-x-already-here-x-that", { identical: preview.identical, conflicts: preview.conflicts })}</p>
+            <button className="button primary" disabled={busy} onClick={() => act(async () => (await call("restoreFrom", file.pass, "apply", undefined, file.bytes), setPreview(null), setMsg(t("backups-restored")), await onChanged()))}>
+              {t("main-add-to-my-closet")}</button>
           </div>
         )}
       </section>
 
       <section className="settings-card">
-        <h2>Automatic backups</h2>
-        <p className="muted">Made while the app is open, kept in this browser's private storage, and optionally sent to your own storage.</p>
+        <h2>{t("backups-automatic-backups")}</h2>
+        <p className="muted">{t("backups-made-while-the-app-is")}</p>
         <div className="two-col">
           <label>
-            How often
-            <select value={sched.every} onChange={(e) => update({ every: e.target.value as Schedule["every"] })}>
-              <option value="off">Off</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
+            {t("backups-how-often")}<select value={sched.every} onChange={(e) => update({ every: e.target.value as Schedule["every"] })}>
+              <option value="off">{t("backups-off")}</option>
+              <option value="daily">{t("backups-daily")}</option>
+              <option value="weekly">{t("backups-weekly")}</option>
             </select>
           </label>
           <label>
-            Keep the last
-            <input type="number" min={1} max={60} value={sched.keep} onChange={(e) => update({ keep: Math.min(60, Math.max(1, Number(e.target.value) || 1)) })} />
+            {t("backups-keep-the-last")}<input type="number" min={1} max={60} value={sched.keep} onChange={(e) => update({ keep: Math.min(60, Math.max(1, Number(e.target.value) || 1)) })} />
           </label>
         </div>
-        <p className="hint">{sched.last ? `Last: ${new Date(sched.last).toLocaleString()} · ${sched.lastResult}` : "No automatic backup yet."}</p>
+        <p className="hint">{sched.last ? t("backups-last-x-x", { value: new Date(sched.last).toLocaleString(), lastResult: sched.lastResult ?? "" }) : t("backups-no-automatic-backup-yet")}</p>
         <button className="button secondary" disabled={busy} onClick={() => act(async () => setMsg((await runScheduledBackup(true)) || ""))}>
-          Back up now
-        </button>
+          {t("backups-back-up-now")}</button>
         {local.length > 0 && (
           <ul className="plain-list">
             {local.map((b) => (
               <li key={b.name}>
                 <span>
-                  {b.name} · {(b.size / 1024 / 1024).toFixed(1)} MB
-                </span>
+                  {b.name} · {(b.size / 1024 / 1024).toFixed(1)} {" "}{t("backups-mb")}</span>
                 <button className="text-button" onClick={() => act(async () => download(new Uint8Array(await (await (await (await backupsDir()).getFileHandle(b.name)).getFile()).arrayBuffer()), b.name))}>
-                  Download
-                </button>
+                  {t("backups-download")}</button>
               </li>
             ))}
           </ul>
@@ -243,27 +232,25 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
       </section>
 
       <section className="settings-card">
-        <h2>Your storage</h2>
+        <h2>{t("backups-your-storage")}</h2>
         <p className="muted">
-          Copies go to WebDAV (Nextcloud, ownCloud…), any HTTPS address that accepts PUT, or S3-compatible storage. The storage must allow this site (CORS). Credentials stay on this device, encrypted. SFTP needs the desktop app.
-        </p>
-        {targets.map((t) => (
-          <div key={t.id} className="target-row">
+          {t("backups-copies-go-to-webdav-nextcloud")}</p>
+        {targets.map((target) => (
+          <div key={target.id} className="target-row">
             <label className="check">
               <input
                 type="checkbox"
-                checked={sched.targets.includes(t.id)}
-                onChange={(e) => update({ targets: e.target.checked ? [...sched.targets, t.id] : sched.targets.filter((x) => x !== t.id) })}
+                checked={sched.targets.includes(target.id)}
+                onChange={(e) => update({ targets: e.target.checked ? [...sched.targets, target.id] : sched.targets.filter((x) => x !== target.id) })}
               />
-              {t.name} <span className="muted">({t.kind === "s3" ? "S3" : t.kind === "webdav" ? "WebDAV" : "HTTP PUT"})</span>
+              {target.name} <span className="muted">({target.kind === "s3" ? "S3" : target.kind === "webdav" ? t("backups-webdav") : t("backups-http-put")})</span>
             </label>
-            <button className="text-button" onClick={() => act(async () => setMsg(await testTarget(t)))}>
-              <CheckCircle2 size={14} /> Test connection
-            </button>
+            <button className="text-button" onClick={() => act(async () => setMsg(await testTarget(target)))}>
+              <CheckCircle2 size={14} /> {" "}{t("backups-test-connection")}</button>
             <button
               className="icon-button"
-              aria-label={"Remove " + t.name}
-              onClick={() => act(async () => (await saveSecret("targets", targets.filter((x) => x.id !== t.id)), update({ targets: sched.targets.filter((x) => x !== t.id) })))}
+              aria-label={t("backups-remove-x", { name: target.name })}
+              onClick={() => act(async () => (await saveSecret("targets", targets.filter((x) => x.id !== target.id)), update({ targets: sched.targets.filter((x) => x !== target.id) })))}
             >
               <Trash2 size={15} />
             </button>
@@ -274,35 +261,33 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
           onSubmit={(e) => {
             e.preventDefault();
             act(async () => {
-              const t = { ...draft, id: crypto.randomUUID() } as Target;
-              if (t.kind !== "s3" && !/^https:\/\//.test((t as any).url)) throw new Error("Use an https:// address.");
-              if (t.kind === "s3" && !/^https:\/\//.test(t.endpoint)) throw new Error("Use an https:// endpoint.");
-              await saveSecret("targets", [...targets, t]);
+              const target = { ...draft, id: crypto.randomUUID() } as Target;
+              if (target.kind !== "s3" && !/^https:\/\//.test((target as any).url)) throw new Error(t("backups-use-an-https-address"));
+              if (target.kind === "s3" && !/^https:\/\//.test(target.endpoint)) throw new Error(t("backups-use-an-https-endpoint"));
+              await saveSecret("targets", [...targets, target]);
               setDraft({ kind: "webdav", name: "", url: "" });
-              setMsg(await testTarget(t));
+              setMsg(await testTarget(target));
             });
           }}
         >
-          <h3>Add storage</h3>
+          <h3>{t("backups-add-storage")}</h3>
           <div className="two-col">
             <label>
-              Type
-              <select value={draft.kind} onChange={(e) => setDraft({ kind: e.target.value, name: draft.name })}>
-                <option value="webdav">WebDAV</option>
-                <option value="http">HTTP PUT</option>
-                <option value="s3">S3-compatible</option>
+              {t("backups-type")}<select value={draft.kind} onChange={(e) => setDraft({ kind: e.target.value, name: draft.name })}>
+                <option value="webdav">{t("backups-webdav")}</option>
+                <option value="http">{t("backups-http-put")}</option>
+                <option value="s3">{t("backups-s3-compatible")}</option>
               </select>
             </label>
             <label>
-              Name
-              <input required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              {t("main-name")}<input required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </label>
           </div>
           {draft.kind === "s3" ? (
             <div className="two-col">
               {(["endpoint", "region", "bucket", "prefix", "accessKey", "secretKey"] as const).map((k) => (
                 <label key={k}>
-                  {{ endpoint: "Endpoint (https://…)", region: "Region", bucket: "Bucket", prefix: "Folder (optional)", accessKey: "Access key", secretKey: "Secret key" }[k]}
+                  {t("backups-s3-" + k.toLowerCase())}
                   <input
                     type={k === "secretKey" ? "password" : "text"}
                     required={k !== "prefix" && k !== "region"}
@@ -316,24 +301,20 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
           ) : (
             <>
               <label>
-                Folder address (https://…)
-                <input type="url" required value={draft.url || ""} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
+                {t("backups-folder-address-https")}<input type="url" required value={draft.url || ""} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
               </label>
               <div className="two-col">
                 <label>
-                  Username (optional)
-                  <input autoComplete="off" value={draft.username || ""} onChange={(e) => setDraft({ ...draft, username: e.target.value })} />
+                  {t("backups-username-optional")}<input autoComplete="off" value={draft.username || ""} onChange={(e) => setDraft({ ...draft, username: e.target.value })} />
                 </label>
                 <label>
-                  Password or app password (optional)
-                  <input type="password" autoComplete="off" value={draft.password || ""} onChange={(e) => setDraft({ ...draft, password: e.target.value })} />
+                  {t("backups-password-or-app-password-optional")}<input type="password" autoComplete="off" value={draft.password || ""} onChange={(e) => setDraft({ ...draft, password: e.target.value })} />
                 </label>
               </div>
             </>
           )}
           <button className="button secondary" disabled={busy}>
-            <CloudUpload size={16} /> Add and test
-          </button>
+            <CloudUpload size={16} /> {" "}{t("backups-add-and-test")}</button>
         </form>
       </section>
       {msg && (

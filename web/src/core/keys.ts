@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 // Where the browser keeps a closet's master key.
 //
 // Browsers have no OS keystore. The master key is wrapped (AES-GCM) by a non-extractable
@@ -63,10 +64,10 @@ export async function newMasterKey(deviceName: string, passphrase?: string): Pro
 /** Gets the master key (asking for the passphrase if the closet is locked with one). */
 export async function masterKey(passphrase?: string): Promise<Uint8Array> {
   const s = await savedCloset();
-  if (!s) throw new Error("There's no closet on this device yet.");
+  if (!s) throw new Error(t("keys-there-s-no-closet-on"));
   const inner = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: view(s.iv) }, s.wrappingKey, s.wrapped));
   if (!s.passphrase) return inner;
-  if (!passphrase) throw new Error("Enter your passphrase.");
+  if (!passphrase) throw new Error(t("keys-enter-your-passphrase"));
   return core<Uint8Array>("unwrapMaster", inner, passphrase);
 }
 

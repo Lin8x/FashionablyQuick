@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Settings → About: versions, updates and diagnostics.
 import { useEffect, useState } from "react";
 import { Copy, RefreshCw } from "lucide-react";
@@ -48,32 +49,30 @@ export function About({ notify }: { notify: (s: string) => void }) {
     );
   return (
     <section className="settings-card">
-      <h2>About and updates</h2>
+      <h2>{t("about-about-and-updates")}</h2>
       <dl className="facts">
-        <dt>App</dt>
+        <dt>{t("about-app")}</dt>
         <dd>
-          {__APP_VERSION__} {build && <span className="muted">(build {build})</span>}
+          {__APP_VERSION__} {build && <span className="muted">{t("about-build-x", { build })}</span>}
         </dd>
-        <dt>Core</dt>
+        <dt>{t("about-core")}</dt>
         <dd>{coreVersion || "…"}</dd>
-        <dt>Sync server</dt>
-        <dd>{server ?? "Not connected"}</dd>
-        <dt>Storage used here</dt>
+        <dt>{t("about-sync-server")}</dt>
+        <dd>{server ?? t("about-not-connected")}</dd>
+        <dt>{t("about-storage-used-here")}</dt>
         <dd>
-          {storage.usage !== undefined ? `${(storage.usage / 1048576).toFixed(1)} MB` : "Unknown"}
-          {storage.persisted === false && " · the browser may clear it under storage pressure"}
+          {storage.usage !== undefined ? t("about-x-mb", { value: (storage.usage / 1048576).toFixed(1) }) : t("about-unknown")}
+          {storage.persisted === false && t("about-the-browser-may-clear-it")}
         </dd>
       </dl>
       {storage.persisted === false && (
         <button className="button secondary" onClick={async () => setStorage({ ...storage, persisted: await navigator.storage.persist() })}>
-          Ask the browser to keep this closet's storage
-        </button>
+          {t("about-ask-the-browser-to-keep")}</button>
       )}
       <div className="button-row">
         {waiting ? (
           <button className="button primary" onClick={applyUpdate}>
-            Update ready: reload now
-          </button>
+            {t("about-update-ready-reload-now")}</button>
         ) : (
           <button
             className="button secondary"
@@ -82,24 +81,23 @@ export function About({ notify }: { notify: (s: string) => void }) {
               setChecking(true);
               const found = await checkForUpdate().catch(() => false);
               setChecking(false);
-              notify(found ? "An update is downloading." : "You have the latest version.");
+              notify(found ? t("about-an-update-is-downloading") : t("about-you-have-the-latest-version"));
             }}
           >
-            <RefreshCw size={16} /> {checking ? "Checking…" : "Check for updates"}
+            <RefreshCw size={16} /> {checking ? t("about-checking") : t("about-check-for-updates")}
           </button>
         )}
         <button
           className="button secondary"
           onClick={async () => {
             await navigator.clipboard.writeText(diagnostics());
-            notify("Diagnostics copied. They contain versions and settings, never your closet.");
+            notify(t("about-diagnostics-copied-they-contain-versions"));
           }}
         >
-          <Copy size={16} /> Copy diagnostics
-        </button>
+          <Copy size={16} /> {" "}{t("about-copy-diagnostics")}</button>
       </div>
-      <p className="hint">Updates come from the server this app was opened from. No usage data is collected.</p>
-      <p className="hint">FashionablyQuick is open source under the Apache-2.0 license.</p>
+      <p className="hint">{t("about-updates-come-from-the-server")}</p>
+      <p className="hint">{t("about-fashionablyquick-is-open-source-under")}</p>
     </section>
   );
 }

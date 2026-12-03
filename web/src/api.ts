@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // The app's data layer. Screens call `api(path, options)` exactly as they called the 0.1.0
 // server's REST API; this adapter answers from the local, encrypted closet in the core worker.
 // Nothing here talks to a server: sync (src/sync.ts) is separate and optional.
@@ -25,7 +26,7 @@ async function items(): Promise<any[]> {
 
 async function itemById(id: string) {
   const all = await items();
-  return all.find((i) => i.id === id) || fail("That item no longer exists.");
+  return all.find((i) => i.id === id) || fail(t("api-that-item-no-longer-exists"));
 }
 
 async function saveItem(item: any) {
@@ -104,8 +105,8 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
     case "POST /items/:id/photos": {
       const current = await itemById(parts[1]);
       const file = (options.body as FormData).get("photo") as File | null;
-      if (!file) fail("Choose a photo.");
-      if (current.photos.length >= 8) fail("Items can have up to eight photos.");
+      if (!file) fail(t("api-choose-a-photo"));
+      if (current.photos.length >= 8) fail(t("api-items-can-have-up-to"));
       const png = await normalize(file!);
       const id: string = await call("putPhoto", current.id, "original", undefined, png);
       const saved = await saveItem({ ...current, photos: [...current.photos, { id, mime: "image/png" }] });
@@ -120,24 +121,24 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
       return { data: jobsFor(parts[1]) };
     case "POST /items/:id/analysis": {
       const current = await itemById(parts[1]);
-      if (!(await backgroundRemovalAvailable())) fail("Background removal isn't available on this server.");
+      if (!(await backgroundRemovalAvailable())) fail(t("api-background-removal-isn-t-available"));
       for (const p of current.photos) enqueue(current.id, p.id);
       return { data: { queued: current.photos.length } };
     }
     case "POST /items/:id/colors": {
       const current = await itemById(parts[1]);
-      const photoId = b?.photoId || current.photos[0]?.id || fail("Add a photo first.");
+      const photoId = b?.photoId || current.photos[0]?.id || fail(t("api-add-a-photo-first"));
       const cid = await cutoutId(photoId);
       const have: [string, string][] = await call("photosOf", current.id);
       if (have.some(([id]) => id === cid)) {
         const p = await paletteOf(await call("photo", cid));
         return { data: { state: "ready", primary: p.primary, secondary: p.secondary } };
       }
-      if (!(await backgroundRemovalAvailable())) fail("Colors come from the isolated item, and background removal isn't available here.");
+      if (!(await backgroundRemovalAvailable())) fail(t("api-colors-come-from-the-isolated"));
       return { data: { state: "queued", jobId: enqueue(current.id, photoId, true).id } };
     }
     case "GET /jobs/:id":
-      return { data: job(parts[1]) || fail("That job is gone. Try again.") };
+      return { data: job(parts[1]) || fail(t("api-that-job-is-gone-try")) };
     case "GET /processing/versions": {
       const out: Record<string, string> = {};
       for (const i of await items()) out[i.id] = jobsFor(i.id).map((j) => j.updatedAt).join(",") || "1";
@@ -161,7 +162,7 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
       };
     }
     case "POST /items/delete": {
-      if (!deletionPreview || b?.token !== deletionPreview.token || b?.confirmation !== "DELETE") fail("Review the deletion again.");
+      if (!deletionPreview || b?.token !== deletionPreview.token || b?.confirmation !== "DELETE") fail(t("api-review-the-deletion-again"));
       const ids = deletionPreview!.ids;
       deletionPreview = null;
       const all = await items();
@@ -179,7 +180,7 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
     case "POST /outfits":
       return { data: withRevision(await call("putOutfit", JSON.stringify({ ...b, id: crypto.randomUUID() }))) };
     case "PATCH /outfits/:id": {
-      const current = (await call<any[]>("outfits")).find((o) => o.id === parts[1]) || fail("That outfit no longer exists.");
+      const current = (await call<any[]>("outfits")).find((o) => o.id === parts[1]) || fail(t("api-that-outfit-no-longer-exists"));
       return { data: withRevision(await call("putOutfit", JSON.stringify({ ...current, ...b, id: current.id }))) };
     }
     case "DELETE /outfits/:id":
@@ -235,7 +236,7 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
     case "POST /wear-events": {
       const all = await items();
       const chosen = (b.itemIds || []).map((id: string) => all.find((i) => i.id === id)).filter(Boolean);
-      if (!chosen.length || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) fail("Provide a date and at least one item.");
+      if (!chosen.length || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) fail(t("api-provide-a-date-and-at"));
       const event = { id: crypto.randomUUID(), date: b.date, items: chosen.map((i: any) => ({ id: i.id, name: i.name })) };
       await call("putWear", JSON.stringify(event));
       return { data: event };
@@ -257,7 +258,7 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
       };
     }
     case "POST /backups/apply": {
-      if (!restorePreview || b?.token !== restorePreview.token) fail("Preview your backup again.");
+      if (!restorePreview || b?.token !== restorePreview.token) fail(t("api-preview-your-backup-again"));
       const r = await call("restoreFrom", restorePreview!.passphrase, "apply", undefined, restorePreview!.bytes);
       restorePreview = null;
       return { data: { imported: r.items + r.outfits + r.wear + Number(r.profile) + Number(r.preferences) } };
@@ -266,5 +267,5 @@ export async function api(path: string, options: RequestInit = {}): Promise<any>
     case "POST /ideas/search":
       return { data: await searchIdeas(b) };
   }
-  throw new ApiError(`This screen asked for something the app doesn't do (${method} ${url.pathname}).`);
+  throw new ApiError(t("api-this-screen-asked-for-something", { method, pathname: url.pathname }));
 }

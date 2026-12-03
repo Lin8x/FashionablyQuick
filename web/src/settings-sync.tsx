@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Settings → Sync & devices: connect to a relay server, see paired devices, add or remove them,
 // and settle conflicts.
 import { useEffect, useState } from "react";
@@ -44,64 +45,58 @@ export function SyncSettings({ notify, onChanged }: { notify: (s: string) => voi
   return (
     <div>
       <section className="settings-card">
-        <h2>Sync</h2>
+        <h2>{t("settings-sync-sync")}</h2>
         {state.enabled ? (
           <>
             <p className="muted">
-              Syncing through <code>{state.server}</code>. The server stores only encrypted data; its operator can't see your closet.
-            </p>
+              {t("settings-sync-syncing-through-server", { server: state.server })}</p>
             <p className="hint" aria-live="polite">
-              {state.lastError ? `Last attempt failed: ${state.lastError}` : state.lastSync ? `Last synced ${new Date(state.lastSync).toLocaleString()}.` : "Not synced yet."}
+              {state.lastError ? t("settings-sync-last-attempt-failed-x", { lastError: state.lastError }) : state.lastSync ? t("settings-sync-last-synced-x", { value: new Date(state.lastSync).toLocaleString() }) : t("settings-sync-not-synced-yet")}
             </p>
             <div className="button-row">
               <button className="button primary" disabled={busy} onClick={() => act(() => syncNow(), "Synced.")}>
-                <RefreshCw size={16} /> Sync now
-              </button>
+                <RefreshCw size={16} /> {" "}{t("settings-sync-sync-now")}</button>
               <button className="text-button" onClick={() => (disconnect(), setState(syncState()))}>
-                Stop syncing on this device
-              </button>
+                {t("settings-sync-stop-syncing-on-this-device")}</button>
             </div>
           </>
         ) : (
-          <form onSubmit={(e) => (e.preventDefault(), act(() => register(server, invite.trim()), "This closet is now on the server."))}>
-            <p className="muted">Sync keeps your devices up to date through a FashionablyQuick server (yours, or one you were invited to). Everything is encrypted on this device first.</p>
+          <form onSubmit={(e) => (e.preventDefault(), act(() => register(server, invite.trim()), t("sync-registered")))}>
+            <p className="muted">{t("settings-sync-sync-keeps-your-devices-up")}</p>
             <label>
-              Server address
-              <input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
+              {t("start-server-address")}<input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
             </label>
             <label>
-              Invite code from the server's operator
-              <input required autoComplete="off" value={invite} onChange={(e) => setInvite(e.target.value)} />
+              {t("settings-sync-invite-code-from-the-server")}<input required autoComplete="off" value={invite} onChange={(e) => setInvite(e.target.value)} />
             </label>
             <button className="button primary" disabled={busy}>
-              Connect
-            </button>
+              {t("settings-sync-connect")}</button>
           </form>
         )}
       </section>
 
       <section className="settings-card">
-        <h2>Devices</h2>
+        <h2>{t("settings-sync-devices")}</h2>
         {identity && (
           <p className="hint">
-            This device's fingerprint: <code>{identity.fingerprint}</code>
+            {t("start-this-device-s-fingerprint")}{" "}<code>{identity.fingerprint}</code>
           </p>
         )}
         <ul className="plain-list">
           {devices.map((d) => (
             <li key={d.id}>
               <span>
-                <Smartphone size={15} /> <strong>{d.name || "Device"}</strong> {d.id === identity?.device ? "(this device)" : ""} {d.revoked ? "· removed" : ""}
+                <Smartphone size={15} /> <strong>{d.name || t("settings-sync-device")}</strong> {d.id === identity?.device ? t("settings-sync-this-device") : ""} {d.revoked ? t("settings-sync-removed") : ""}
                 <br />
                 <code className="muted">{d.fingerprint}</code>
               </span>
               {!d.revoked && d.id !== identity?.device && (
                 <button
                   className="icon-button"
-                  aria-label={"Remove " + d.name}
+                  aria-label={t("backups-remove-x", { name: d.name })}
                   onClick={() =>
-                    confirm(`Remove ${d.name}? It won't receive anything new, and the closet's key is replaced.`) &&
-                    act(() => removeDevice(d.id), "Device removed and key replaced.")
+                    confirm(t("settings-sync-remove-x-it-won-t", { name: d.name })) &&
+                    act(() => removeDevice(d.id), t("sync-device-removed"))
                   }
                 >
                   <Trash2 size={15} />
@@ -111,57 +106,49 @@ export function SyncSettings({ notify, onChanged }: { notify: (s: string) => voi
           ))}
         </ul>
         {state.enabled && (
-          <form onSubmit={(e) => (e.preventDefault(), act(async () => (await addDevice(code, deviceName.trim() || "New device"), setCode(""), setDeviceName("")), "Invitation sent. Compare fingerprints on the new device."))}>
-            <h3>Add a device</h3>
-            <p className="hint">On the new device, open FashionablyQuick, choose "Add this device to my closet", and paste its pairing code here.</p>
+          <form onSubmit={(e) => (e.preventDefault(), act(async () => (await addDevice(code, deviceName.trim() || t("sync-new-device")), setCode(""), setDeviceName("")), t("sync-invitation-sent")))}>
+            <h3>{t("settings-sync-add-a-device")}</h3>
+            <p className="hint">{t("settings-sync-on-the-new-device-open")}</p>
             <label>
-              Pairing code
-              <textarea required rows={4} value={code} onChange={(e) => setCode(e.target.value)} />
+              {t("settings-sync-pairing-code")}<textarea required rows={4} value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
             <label>
-              Name for it
-              <input maxLength={80} value={deviceName} onChange={(e) => setDeviceName(e.target.value)} />
+              {t("settings-sync-name-for-it")}<input maxLength={80} value={deviceName} onChange={(e) => setDeviceName(e.target.value)} />
             </label>
             <button className="button secondary" disabled={busy}>
-              Invite device
-            </button>
+              {t("settings-sync-invite-device")}</button>
           </form>
         )}
       </section>
 
       <section className="settings-card">
-        <h2>Conflicts</h2>
+        <h2>{t("settings-sync-conflicts")}</h2>
         {conflicts.length === 0 ? (
-          <p className="muted">Nothing to settle. When two devices change the same thing while apart, the newer change is used and the other shows up here.</p>
+          <p className="muted">{t("settings-sync-nothing-to-settle-when-two")}</p>
         ) : (
           <ul className="plain-list conflicts">
             {conflicts.map((c, n) =>
               c.type === "field" ? (
                 <li key={n}>
                   <span>
-                    <strong>{nameOf(c.kind, c.record)}</strong>: {c.field} is <q>{show(c.current)}</q>; another device set <q>{show(c.other)}</q>.
+                    {t("settings-sync-field-conflict", { record: nameOf(c.kind, c.record), field: c.field, current: show(c.current), other: show(c.other) })}
                   </span>
                   <span className="button-row">
                     <button className="text-button" onClick={() => act(() => call("setField", c.kind, c.record, c.field, new TextEncoder().encode(JSON.stringify(c.current))))}>
-                      Keep current
-                    </button>
+                      {t("settings-sync-keep-current")}</button>
                     <button className="text-button" onClick={() => act(() => call("setField", c.kind, c.record, c.field, new TextEncoder().encode(JSON.stringify(c.other))))}>
-                      Use the other
-                    </button>
+                      {t("settings-sync-use-the-other")}</button>
                   </span>
                 </li>
               ) : (
                 <li key={n}>
                   <span>
-                    <strong>{nameOf(c.kind, c.record)}</strong> was changed on another device after it was deleted.
-                  </span>
+                    {t("settings-sync-edited-after-delete", { record: nameOf(c.kind, c.record) })}</span>
                   <span className="button-row">
                     <button className="text-button" onClick={() => act(() => call("restore", c.kind, c.record))}>
-                      Restore it
-                    </button>
+                      {t("settings-sync-restore-it")}</button>
                     <button className="text-button" onClick={() => act(() => call("delete", c.kind, c.record))}>
-                      Keep it deleted
-                    </button>
+                      {t("settings-sync-keep-it-deleted")}</button>
                   </span>
                 </li>
               ),

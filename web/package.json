@@ -12,6 +12,7 @@
     "e2e": "node tests/e2e/app.mjs"
   },
   "dependencies": {
+    "@fluent/bundle": "^0.19.1",
     "aws4fetch": "^1.0.20",
     "lucide-react": "^0.468.0",
     "onnxruntime-web": "^1.31.1",

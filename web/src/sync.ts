@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Sync through a FashionablyQuick relay server. Everything sent is already encrypted and signed
 // by the core; the server stores ciphertext only. Optional: the closet works without it.
 import { call, core } from "./core/client";
@@ -46,11 +47,11 @@ async function request(server: string, path: string, init: RequestInit = {}, aut
   const res = await fetch(server.replace(/\/$/, "") + path, { ...init, headers, credentials: "omit" });
   if (res.status === 401 && auth) {
     token = null;
-    throw new Error("The server didn't accept this device. It may have been removed from the closet.");
+    throw new Error(t("sync-the-server-didn-t-accept"));
   }
   if (!res.ok) {
     const msg = await res.json().then((j) => j?.error?.message).catch(() => null);
-    throw new Error(msg || `The server answered ${res.status}.`);
+    throw new Error(msg || t("sync-the-server-answered-x", { status: res.status }));
   }
   return res;
 }
@@ -77,9 +78,9 @@ async function bearer(server: string): Promise<string> {
 /** Checks that a URL is a FashionablyQuick server. */
 export async function probe(server: string) {
   const r = await fetch(server.replace(/\/$/, "") + "/v1/info", { credentials: "omit" });
-  if (!r.ok) throw new Error("That address doesn't answer like a FashionablyQuick server.");
+  if (!r.ok) throw new Error(t("sync-that-address-doesn-t-answer"));
   const info = await r.json();
-  if (info?.name !== "FashionablyQuick") throw new Error("That address doesn't answer like a FashionablyQuick server.");
+  if (info?.name !== "FashionablyQuick") throw new Error(t("sync-that-address-doesn-t-answer"));
   return info;
 }
 
@@ -103,23 +104,18 @@ export function syncNow(): Promise<void> {
     const s = syncState();
     if (!s.enabled || !s.server) return;
     try {
-      // 1. Local ops.
+      // 1. Local ops. If anything changed, friends' shares get a fresh package.
+      let changed = false;
       for (;;) {
         const out = await call("outboxBatch");
         if (!out) break;
         await request(s.server, "/v1/messages", { method: "POST", headers: { "x-fq-kind": "batch" }, body: view(new Uint8Array(out.batch)) });
         await call("markSent", JSON.stringify(out.ids));
+        changed = true;
       }
-      // 2. Key updates and other queued messages.
-      const outgoing: { id: string; kind: string; body: number[] }[] = await call("outgoing");
-      const sent: string[] = [];
-      for (const m of outgoing) {
-        if (m.kind === "keys") {
-          await request(s.server, "/v1/messages", { method: "POST", headers: { "x-fq-kind": "keys" }, body: view(new Uint8Array(m.body)) });
-          sent.push(m.id);
-        }
-      }
-      if (sent.length) await call("markOutgoingSent", JSON.stringify(sent));
+      if (changed) for (const sh of await call<any[]>("shares")) if (!sh.revoked) await call("publishShare", sh.id).catch(() => {});
+      // 2. Key updates and share messages.
+      await sendOutgoing(s.server);
       // 3. New messages from the closet's other devices.
       const me = (await call("identity")).device;
       let cursor = s.cursor;
@@ -134,6 +130,8 @@ export function syncNow(): Promise<void> {
       }
       // 4. Photos: upload ours, fetch missing ones.
       await syncPhotos(s.server);
+      // 5. Shares from friends.
+      await receiveShares(s.server);
       save({ lastSync: new Date().toISOString(), lastError: undefined });
     } catch (e) {
       save({ lastError: (e as Error).message });
@@ -143,6 +141,83 @@ export function syncNow(): Promise<void> {
     }
   })();
   return running;
+}
+
+async function sendOutgoing(server: string) {
+  const outgoing: { id: string; kind: string; body: number[] }[] = await call("outgoing");
+  const shares: any[] = await call("shares");
+  const sent: string[] = [];
+  for (const m of outgoing) {
+    const [kind, target] = m.kind.split(":");
+    const body = view(new Uint8Array(m.body));
+    try {
+      if (kind === "keys") await request(server, "/v1/messages", { method: "POST", headers: { "x-fq-kind": "keys" }, body });
+      else if (kind === "share-key") await request(server, `/v1/mailbox/${target}`, { method: "POST", headers: { "x-fq-kind": "share-key" }, body });
+      else if (kind === "share") {
+        const share = shares.find((x) => x.id === target);
+        if (!share || share.revoked) {
+          sent.push(m.id);
+          continue;
+        }
+        const readers = share.friends.map((f: any) => f.device).join(",");
+        await request(server, `/v1/shares/${target}`, { method: "PUT", headers: { "x-fq-readers": readers }, body });
+      } else if (kind === "share-revoke") {
+        await request(server, `/v1/shares/${target}`, { method: "DELETE" }).catch(() => {});
+        const share = shares.find((x) => x.id === target);
+        for (const f of share?.friends || []) await request(server, `/v1/mailbox/${f.device}`, { method: "POST", headers: { "x-fq-kind": "share-revoke" }, body }).catch(() => {});
+      }
+      sent.push(m.id);
+    } catch (e) {
+      // A friend's device that isn't on this server yet: try again on the next sync.
+      save({ lastError: (e as Error).message });
+    }
+  }
+  if (sent.length) await call("markOutgoingSent", JSON.stringify(sent));
+}
+
+const INVITES = "fashionablyquick.shareInvites";
+export type ShareInvite = { mailboxId: number; sender: string; public: string; body: string; fingerprint: string };
+export function shareInvites(): ShareInvite[] {
+  return JSON.parse(localStorage.getItem(INVITES) || "[]");
+}
+function saveInvites(list: ShareInvite[]) {
+  localStorage.setItem(INVITES, JSON.stringify(list));
+  for (const f of listeners) f(syncState());
+}
+
+async function receiveShares(server: string) {
+  const mail = await (await request(server, "/v1/mailbox")).json();
+  const invites = shareInvites();
+  for (const m of mail.messages) {
+    if (m.kind === "share-key" && !invites.some((i) => i.mailboxId === m.id)) {
+      const pub = await (await request(server, `/v1/devices/${m.sender}/public`)).json();
+      invites.push({ mailboxId: m.id, sender: m.sender, public: pub.public, body: m.body, fingerprint: await fingerprintOf(pub.public) });
+    } else if (m.kind === "share-revoke") {
+      await call("receiveShareRevocation", undefined, undefined, undefined, unb64(m.body)).catch(() => {});
+    }
+    if (m.kind !== "device-invite") await request(server, `/v1/mailbox/${m.id}`, { method: "DELETE" }).catch(() => {});
+  }
+  saveInvites(invites);
+  for (const sh of await call<any[]>("sharedWithMe")) {
+    try {
+      const pkg = new Uint8Array(await (await request(server, `/v1/shares/${sh.id}`)).arrayBuffer());
+      await call("receiveSharePackage", undefined, undefined, undefined, pkg);
+    } catch {
+      // Unchanged (an older package is refused), revoked, or not published yet.
+    }
+  }
+}
+
+/** Accepts a share invitation after the person compared the owner's fingerprint. */
+export async function acceptInvite(invite: ShareInvite) {
+  await call("acceptShareWith", invite.public, undefined, undefined, unb64(invite.body));
+  saveInvites(shareInvites().filter((i) => i.mailboxId !== invite.mailboxId));
+  const s = syncState();
+  if (s.enabled) await receiveShares(s.server).catch(() => {});
+}
+
+export function declineInvite(invite: ShareInvite) {
+  saveInvites(shareInvites().filter((i) => i.mailboxId !== invite.mailboxId));
 }
 
 async function syncPhotos(server: string) {
@@ -177,7 +252,7 @@ async function syncPhotos(server: string) {
 /** Adds another device (from its pairing code) and leaves its invitation on the server. */
 export async function addDevice(pairingCode: string, name: string) {
   const s = syncState();
-  if (!s.enabled) throw new Error("Connect this closet to a server first.");
+  if (!s.enabled) throw new Error(t("sync-connect-this-closet-to-a"));
   const pub = unb64(pairingCode.trim());
   const invitation: Uint8Array = await call("invite", name, undefined, undefined, pub);
   const r = await json(s.server, "/v1/devices", { public: b64(pub) });
@@ -210,26 +285,26 @@ export async function startPairing(server: string, deviceName: string, passphras
 /** Checks whether the invitation has arrived. Returns the inviter's fingerprint to confirm. */
 export async function checkPairing(passphrase?: string) {
   const saved = await savedCloset();
-  if (!saved?.pending) throw new Error("Start pairing again.");
+  if (!saved?.pending) throw new Error(t("sync-start-pairing-again"));
   const { server } = syncState();
   const master = await masterKey(passphrase);
   const sealed = new Uint8Array(saved.pending.sealed);
   const nonce = await challenge(server);
   const sig: Uint8Array = await core("signPending", master, sealed, nonce);
-  let t: string;
+  let tok: string;
   try {
-    t = (await json(server, "/v1/auth/token", { device: saved.pending.device, nonce, signature: b64(sig) }, false)).token;
+    tok = (await json(server, "/v1/auth/token", { device: saved.pending.device, nonce, signature: b64(sig) }, false)).token;
   } catch {
     return null; // not added yet
   }
-  const authed = (path: string) => fetch(server.replace(/\/$/, "") + path, { headers: { authorization: `Bearer ${t}` }, credentials: "omit" }).then((r) => r.json());
+  const authed = (path: string) => fetch(server.replace(/\/$/, "") + path, { headers: { authorization: `Bearer ${tok}` }, credentials: "omit" }).then((r) => r.json());
   const mail = await authed("/v1/mailbox");
   const invite = mail.messages.find((m: any) => m.kind === "device-invite");
   if (!invite) return null;
   const devices = await authed("/v1/devices");
   const inviter = devices.devices.find((d: any) => d.id === invite.sender);
   if (!inviter) return null;
-  return { inviterPublic: inviter.public as string, invitation: invite.body as string, mailboxId: invite.id as number, token: t };
+  return { inviterPublic: inviter.public as string, invitation: invite.body as string, mailboxId: invite.id as number, token: tok };
 }
 
 /** Finishes pairing after the person compared fingerprints. */
