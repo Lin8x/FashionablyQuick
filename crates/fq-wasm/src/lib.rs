@@ -586,6 +586,103 @@ pub mod api {
             self.replica.revoke_device(id).map_err(err)
         }
     }
+
+    /// What a dispatched call returns.
+    #[derive(Debug, PartialEq)]
+    pub enum Reply {
+        /// JSON or plain text.
+        Text(String),
+        /// Bytes.
+        Bytes(Vec<u8>),
+        /// A yes/no answer.
+        Bool(bool),
+        /// Nothing.
+        Null,
+    }
+
+    impl Closet {
+        /// Calls a method by name with up to three string arguments and some bytes. The web
+        /// worker and the native apps both go through here, so they offer the same calls.
+        pub fn dispatch(
+            &mut self,
+            method: &str,
+            a: Option<String>,
+            b: Option<String>,
+            c: Option<String>,
+            bytes: Option<Vec<u8>>,
+        ) -> JsResult<Reply> {
+            let s = |v: JsResult<String>| v.map(Reply::Text);
+            let u = |v: JsResult<()>| v.map(|_| Reply::Null);
+            let bin = |v: JsResult<Vec<u8>>| v.map(Reply::Bytes);
+            let a_ = a.clone().unwrap_or_default();
+            let b_ = b.clone().unwrap_or_default();
+            let c_ = c.clone().unwrap_or_default();
+            let by = bytes.unwrap_or_default();
+            let x = self;
+            match method {
+                "items" => s(x.items()),
+                "putItem" => s(x.put_item(&a_)),
+                "outfits" => s(x.outfits()),
+                "putOutfit" => s(x.put_outfit(&a_)),
+                "wear" => s(x.wear()),
+                "putWear" => u(x.put_wear(&a_)),
+                "profile" => s(x.profile()),
+                "putProfile" => u(x.put_profile(&a_)),
+                "preferences" => s(x.preferences()),
+                "putPreferences" => s(x.put_preferences(&a_)),
+                "generate" => s(x.generate(&a_, &b_)),
+                "delete" => u(x.delete(&a_, &b_)),
+                "restore" => u(x.restore(&a_, &b_)),
+                "conflicts" => s(x.conflicts()),
+                "setField" => u(String::from_utf8(by)
+                    .map_err(|_| "not UTF-8".to_string())
+                    .and_then(|v| x.set_field(&a_, &b_, &c_, &v))),
+                "putPhoto" => s(x.put_photo(&a_, &b_, &by)),
+                "photo" => bin(x.photo(&a_)),
+                "putPhotoWithId" => u(x.put_photo_with_id(&a_, &b_, &c_, &by)),
+                "allPhotos" => s(x.all_photos()),
+                "sealedPhoto" => bin(x.sealed_photo(&a_)),
+                "putSealedPhoto" => u(serde_json::from_str::<Vec<String>>(&a_)
+                    .map_err(|e| e.to_string())
+                    .and_then(|v| {
+                        if v.len() != 3 {
+                            return Err("expected [id, item, variant]".to_string());
+                        }
+                        x.put_sealed_photo(&v[0], &v[1], &v[2], &by)
+                    })),
+                "photosOf" => s(x.photos_of(&a_)),
+                "backup" => bin(x.backup(a)),
+                "restoreFrom" => s(x.restore_from(&by, a, b_ == "apply")),
+                "identity" => s(x.identity()),
+                "signRelayAuth" => bin(x.sign_relay_auth(&a_)),
+                "outboxBatch" => s(x.outbox_batch()),
+                "markSent" => u(x.mark_sent(&a_)),
+                "receive" => s(x.receive(&a_, &b_, &by)),
+                "outgoing" => s(x.outgoing()),
+                "markOutgoingSent" => u(x.mark_outgoing_sent(&a_)),
+                "devices" => s(x.devices()),
+                "invite" => bin(x.invite(&by, &a_)),
+                "revokeDevice" => u(x.revoke_device(&a_)),
+                "createShare" => s(x.create_share(&a_, &b_, &c_)),
+                "shares" => s(x.shares()),
+                "publishShare" => u(x.publish_share(&a_)),
+                "revokeShare" => u(x.revoke_share(&a_)),
+                "acceptShareWith" => {
+                    use base64::Engine as _;
+                    let owner = base64::engine::general_purpose::STANDARD
+                        .decode(a_.trim())
+                        .map_err(|_| "That sharing code isn't valid.".to_string())?;
+                    s(x.accept_share(&owner, &by))
+                }
+                "sharedWithMe" => s(x.shared_with_me()),
+                "receiveSharePackage" => s(x.receive_share_package(&by)),
+                "receiveShareRevocation" => x.receive_share_revocation(&by).map(Reply::Bool),
+                "sharedSnapshot" => s(x.shared_snapshot(&a_)),
+                "sharedPhoto" => bin(x.shared_photo(&a_, &b_)),
+                other => Err(format!("unknown method {other}")),
+            }
+        }
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -595,13 +692,6 @@ mod bindings {
 
     fn js(e: String) -> JsValue {
         JsValue::from_str(&e)
-    }
-
-    fn js_sys_b64(s: &str) -> Result<Vec<u8>, JsValue> {
-        use base64::Engine as _;
-        base64::engine::general_purpose::STANDARD
-            .decode(s.trim())
-            .map_err(|_| JsValue::from_str("not base64"))
     }
 
     /// Installs the OPFS storage backend. Call once in the worker before opening a closet.
@@ -696,8 +786,7 @@ mod bindings {
         pub fn open(name: &str, master: &[u8]) -> Result<Closet, JsValue> {
             api::Closet::open(name, master).map(Closet).map_err(js)
         }
-        /// Dispatches a call by name with JSON/bytes arguments; keeps the worker's message
-        /// handling in one place.
+        /// Dispatches a call by name with JSON/bytes arguments (see [`api::Closet::dispatch`]).
         pub fn call(
             &mut self,
             method: &str,
@@ -706,79 +795,12 @@ mod bindings {
             c: Option<String>,
             bytes: Option<Vec<u8>>,
         ) -> Result<JsValue, JsValue> {
-            let s = |v: Result<String, String>| v.map(|x| JsValue::from_str(&x)).map_err(js);
-            let u = |v: Result<(), String>| v.map(|_| JsValue::NULL).map_err(js);
-            let bin = |v: Result<Vec<u8>, String>| {
-                v.map(|x| js_sys::Uint8Array::from(x.as_slice()).into())
-                    .map_err(js)
-            };
-            let a_ = a.clone().unwrap_or_default();
-            let b_ = b.clone().unwrap_or_default();
-            let c_ = c.clone().unwrap_or_default();
-            let by = bytes.unwrap_or_default();
-            let x = &mut self.0;
-            match method {
-                "items" => s(x.items()),
-                "putItem" => s(x.put_item(&a_)),
-                "outfits" => s(x.outfits()),
-                "putOutfit" => s(x.put_outfit(&a_)),
-                "wear" => s(x.wear()),
-                "putWear" => u(x.put_wear(&a_)),
-                "profile" => s(x.profile()),
-                "putProfile" => u(x.put_profile(&a_)),
-                "preferences" => s(x.preferences()),
-                "putPreferences" => s(x.put_preferences(&a_)),
-                "generate" => s(x.generate(&a_, &b_)),
-                "delete" => u(x.delete(&a_, &b_)),
-                "restore" => u(x.restore(&a_, &b_)),
-                "conflicts" => s(x.conflicts()),
-                "setField" => u(String::from_utf8(by)
-                    .map_err(|_| "not UTF-8".to_string())
-                    .and_then(|v| x.set_field(&a_, &b_, &c_, &v))),
-                "putPhoto" => s(x.put_photo(&a_, &b_, &by)),
-                "photo" => bin(x.photo(&a_)),
-                "putPhotoWithId" => u(x.put_photo_with_id(&a_, &b_, &c_, &by)),
-                "allPhotos" => s(x.all_photos()),
-                "sealedPhoto" => bin(x.sealed_photo(&a_)),
-                "putSealedPhoto" => u(serde_json::from_str::<Vec<String>>(&a_)
-                    .map_err(|e| e.to_string())
-                    .and_then(|v| {
-                        if v.len() != 3 {
-                            return Err("expected [id, item, variant]".to_string());
-                        }
-                        x.put_sealed_photo(&v[0], &v[1], &v[2], &by)
-                    })),
-                "photosOf" => s(x.photos_of(&a_)),
-                "backup" => bin(x.backup(a)),
-                "restoreFrom" => s(x.restore_from(&by, a, b_ == "apply")),
-                "identity" => s(x.identity()),
-                "signRelayAuth" => bin(x.sign_relay_auth(&a_)),
-                "outboxBatch" => s(x.outbox_batch()),
-                "markSent" => u(x.mark_sent(&a_)),
-                "receive" => s(x.receive(&a_, &b_, &by)),
-                "outgoing" => s(x.outgoing()),
-                "markOutgoingSent" => u(x.mark_outgoing_sent(&a_)),
-                "devices" => s(x.devices()),
-                "invite" => bin(x.invite(&by, &a_)),
-                "revokeDevice" => u(x.revoke_device(&a_)),
-                "createShare" => s(x.create_share(&a_, &b_, &c_)),
-                "shares" => s(x.shares()),
-                "publishShare" => u(x.publish_share(&a_)),
-                "revokeShare" => u(x.revoke_share(&a_)),
-                "acceptShareWith" => {
-                    let owner = js_sys_b64(&a_)?;
-                    s(x.accept_share(&owner, &by))
-                }
-                "sharedWithMe" => s(x.shared_with_me()),
-                "receiveSharePackage" => s(x.receive_share_package(&by)),
-                "receiveShareRevocation" => x
-                    .receive_share_revocation(&by)
-                    .map(JsValue::from_bool)
-                    .map_err(js),
-                "sharedSnapshot" => s(x.shared_snapshot(&a_)),
-                "sharedPhoto" => bin(x.shared_photo(&a_, &b_)),
-                other => Err(JsValue::from_str(&format!("unknown method {other}"))),
-            }
+            Ok(match self.0.dispatch(method, a, b, c, bytes).map_err(js)? {
+                api::Reply::Text(x) => JsValue::from_str(&x),
+                api::Reply::Bytes(x) => js_sys::Uint8Array::from(x.as_slice()).into(),
+                api::Reply::Bool(x) => JsValue::from_bool(x),
+                api::Reply::Null => JsValue::NULL,
+            })
         }
     }
 }
