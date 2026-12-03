@@ -32,6 +32,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web ./
+# The translation catalogs (web/src/i18n.ts imports ../../i18n/en/*.ftl).
+COPY i18n /i18n
 COPY --from=wasm /pkg ./src/core/pkg
 # Fetches the background-removal model and checks its pinned SHA-256.
 RUN node scripts/prepare-assets.mjs && npm run build
