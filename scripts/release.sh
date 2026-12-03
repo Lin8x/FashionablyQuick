@@ -58,7 +58,7 @@ if (( dry )); then ok "Dry run finished; nothing changed."; exit 0; fi
 if have git-cliff; then
   run git-cliff --unreleased --tag "$tag" --prepend CHANGELOG.md
 fi
-sed -i.bak "s/^## \[Unreleased\]/## [Unreleased]\n\n## [$new] - $(date -u +%F)/" CHANGELOG.md && rm CHANGELOG.md.bak
+awk -v h="## [$new] - $(date -u +%F)" '{ print } /^## \[Unreleased\]$/ && !done { print ""; print h; done = 1 }' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 git add Cargo.toml Cargo.lock CHANGELOG.md
 run git commit -S -m "chore(release): $tag"
 run git tag -s "$tag" -m "FashionablyQuick $new"

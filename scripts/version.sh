@@ -9,7 +9,7 @@ case "${1:-}" in
   -h|--help) usage ;;
   *)
     [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "Not a version: $1"
-    sed -i.bak '/^\[workspace.package\]/,/^\[/{s/^version = ".*"/version = "'"$1"'"/}' Cargo.toml && rm Cargo.toml.bak
+    sed -i.bak '/^\[workspace.package\]/,/^\[/{s/^version = ".*"/version = "'"$1"'"/;}' Cargo.toml && rm Cargo.toml.bak
     cargo update --workspace --quiet --offline 2>/dev/null || cargo update --workspace --quiet
     ok "Version is now $(version)"
     ;;

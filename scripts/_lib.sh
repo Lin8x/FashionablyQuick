@@ -18,8 +18,8 @@ die()  { echo "${R}✗${N} $*" >&2; exit 1; }
 run()  { echo "${D}\$ $*${N}"; "$@"; }
 have() { command -v "$1" >/dev/null 2>&1; }
 # Prints the comment block at the top of the calling script (its usage text).
-usage() { sed -n '2,/^[^#]/{/^#/!q;s/^# \{0,1\}//;p}' "$0"; }
+usage() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "$0"; }
 # The app version: [workspace.package] version in Cargo.toml.
-version() { sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml; }
+version() { awk -F'"' '/^\[/ { in_pkg = ($0 == "[workspace.package]") } in_pkg && /^version = / { print $2; exit }' Cargo.toml; }
 # Phases of the rebuild that haven't landed yet say so instead of pretending.
 not_yet() { die "$1 arrives in phase $2 of the rebuild; see README.md."; }
