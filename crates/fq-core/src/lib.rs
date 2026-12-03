@@ -3,6 +3,7 @@
 //! Every app (desktop, Android, iOS, web) and the sync server use this crate for the data model,
 //! encrypted storage, outfit generation, sync and crypto, so the rules exist in one place.
 
+pub mod backup;
 pub mod crypto;
 pub mod domain;
 pub mod keystore;

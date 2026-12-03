@@ -12,7 +12,9 @@
 //! are encrypted with the collection's data key, which is stored wrapped by the master key.
 //! Table structure, record kinds and IDs, timestamps and field names are not encrypted.
 
+mod merge;
 mod migrations;
+pub use merge::MergeReport;
 pub use migrations::{MigrationError, latest as schema_version};
 
 use crate::crypto::identity::{DeviceIdentity, PublicIdentity, seal_to};
