@@ -1,8 +1,5 @@
 import type { CSSProperties } from "react";
-import {
-  cohesionLevels,
-  colorHarmonies,
-} from "../../../packages/contracts/cohesion.js";
+import { cohesionLevels, colorHarmonies } from "./cohesion-levels";
 export const cohesionDefaults = {
   cohesion: 50,
   colorHarmony: "automatic",

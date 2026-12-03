@@ -2,16 +2,25 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 export const themes = [
   ["black", "Black"],
+  ["system", "Match system"],
   ["dark", "Dark"],
   ["midnight", "Midnight"],
   ["forest", "Forest"],
   ["light", "Light"],
 ];
+let systemListener: (() => void) | null = null;
+const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
 export function applyAppearance(value: any) {
-  const theme = themes.some(([id]) => id === value?.theme)
+  const chosen = themes.some(([id]) => id === value?.theme)
     ? value.theme
     : "black";
+  // "Match system" follows the device's light or dark setting, live.
+  const theme = chosen === "system" ? (dark().matches ? "black" : "light") : chosen;
+  if (systemListener) dark().removeEventListener("change", systemListener);
+  systemListener = chosen === "system" ? () => applyAppearance(value) : null;
+  if (systemListener) dark().addEventListener("change", systemListener);
   document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#f6f4f1" : "#0b0b0c");
   const accent = value?.accents?.[theme];
   for (const k of ["--accent", "--accent-fill", "--on-accent", "--selected"])
     document.documentElement.style.removeProperty(k);
@@ -172,288 +181,6 @@ function saveText(name: string, text: string) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-export function AccountSettings({ notify }: { notify: (s: string) => void }) {
-  const [security, setSecurity] = useState<any>(null),
-    [username, setUsername] = useState(""),
-    [password, setPassword] = useState(""),
-    [code, setCode] = useState(""),
-    [enrollment, setEnrollment] = useState<any>(null),
-    [recovery, setRecovery] = useState<string[]>([]),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const load = async () => {
-    const r = await api("/auth/security");
-    setSecurity(r.data);
-    setUsername(r.data.username);
-  };
-  useEffect(() => {
-    load().catch((e) => setError(e.message));
-  }, []);
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (!security)
-    return (
-      <section className="settings-card">
-        <h2>Account</h2>
-        <p role="status">{error || "Loading account…"}</p>
-      </section>
-    );
-  return (
-    <section className="settings-card account-settings">
-      <h2>Account</h2>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
-            await api("/auth/username", {
-              method: "PATCH",
-              body: JSON.stringify({ username, password, code }),
-            });
-            setPassword("");
-            setCode("");
-            setEnrollment(null);
-            await load();
-            notify("Username updated. Other sessions were signed out.");
-          });
-        }}
-      >
-        <label>
-          Username
-          <input
-            autoComplete="username"
-            required
-            minLength={3}
-            maxLength={32}
-            pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{2,31}"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </label>
-        <p className="hint">
-          3–32 letters, numbers, dots, hyphens or underscores. Login is
-          case-insensitive.
-        </p>
-        <label>
-          Current password
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            maxLength={200}
-          />
-        </label>
-        {security.authenticatorEnabled && (
-          <label>
-            Authenticator or recovery code
-            <input
-              autoComplete="one-time-code"
-              value={code}
-              maxLength={40}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </label>
-        )}
-        <button
-          className="button secondary"
-          disabled={busy || !password || username === security.username}
-        >
-          Update username
-        </button>
-      </form>
-      <hr />
-      <h3>
-        Authenticator app{" "}
-        <span className="badge">
-          {security.authenticatorEnabled ? "Enabled" : "Not enabled"}
-        </span>
-      </h3>
-      <p className="muted">
-        Use a TOTP app such as Google Authenticator, Microsoft Authenticator or
-        2FAS. No SMS or external account service.
-      </p>
-      {!security.authenticatorEnabled && !enrollment && (
-        <button
-          className="button primary"
-          disabled={busy || !password}
-          onClick={() =>
-            run(async () => {
-              setEnrollment(
-                (
-                  await api("/auth/authenticator/setup", {
-                    method: "POST",
-                    body: JSON.stringify({ password }),
-                  })
-                ).data,
-              );
-              setCode("");
-              setRecovery([]);
-            })
-          }
-        >
-          Set up authenticator
-        </button>
-      )}
-      {!security.authenticatorEnabled && !enrollment && (
-        <p className="hint">
-          Enter your current password above to start setup.
-        </p>
-      )}
-      {enrollment && (
-        <div className="enrollment">
-          <p>
-            Scan this QR code in your authenticator app, or enter the setup key
-            manually. Setup expires in 10 minutes.
-          </p>
-          <img
-            src={enrollment.qr}
-            alt="Authenticator enrollment QR code"
-            width="240"
-            height="240"
-          />
-          <label>
-            Setup key
-            <input
-              readOnly
-              value={enrollment.secret}
-              onFocus={(e) => e.target.select()}
-            />
-          </label>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(async () => {
-                const r = await api("/auth/authenticator/confirm", {
-                  method: "POST",
-                  body: JSON.stringify({ code }),
-                });
-                setRecovery(r.data.recoveryCodes);
-                setEnrollment(null);
-                setPassword("");
-                setCode("");
-                await load();
-                notify("Authenticator enabled. Save your recovery codes.");
-              });
-            }}
-          >
-            <label>
-              Six-digit code
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            <div className="button-row">
-              <button className="button primary" disabled={busy}>
-                Verify and enable
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() =>
-                  run(async () => {
-                    await api("/auth/authenticator/setup", {
-                      method: "DELETE",
-                    });
-                    setEnrollment(null);
-                    setCode("");
-                  })
-                }
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-      {security.authenticatorEnabled && (
-        <>
-          <p className="hint">
-            {security.recoveryCodesRemaining} unused recovery codes. Once used,
-            a code cannot be reused. Wait for the next authenticator code after
-            enabling.
-          </p>
-          <button
-            className="button danger"
-            disabled={busy || !password || !code}
-            onClick={() =>
-              run(async () => {
-                if (
-                  !window.confirm(
-                    "Disable authenticator login? You will sign in with only your username and password.",
-                  )
-                )
-                  return;
-                await api("/auth/authenticator/disable", {
-                  method: "POST",
-                  body: JSON.stringify({ password, code }),
-                });
-                setRecovery([]);
-                setPassword("");
-                setCode("");
-                await load();
-                notify(
-                  "Authenticator disabled. Other sessions were signed out.",
-                );
-              })
-            }
-          >
-            Disable authenticator
-          </button>
-        </>
-      )}
-      {recovery.length > 0 && (
-        <div className="recovery">
-          <h3>Save your recovery codes</h3>
-          <p>
-            Shown once. Keep these somewhere private, outside this app. Each
-            code replaces one authenticator code and still requires your
-            password.
-          </p>
-          <pre>{recovery.join("\n")}</pre>
-          <div className="button-row">
-            <button
-              className="button secondary"
-              onClick={() =>
-                saveText(
-                  "fashionablyquick-recovery-codes.txt",
-                  recovery.join("\n"),
-                )
-              }
-            >
-              Download codes
-            </button>
-            <button
-              className="button secondary"
-              onClick={() => setRecovery([])}
-            >
-              I saved these codes
-            </button>
-          </div>
-        </div>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
-  );
 }
 export function InventorySettings({
   items,

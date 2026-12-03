@@ -68,3 +68,39 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: ./scripts/build.sh core
+
+  web:
+    name: Web app (WebAssembly core, build, browser test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web app
+        run: ./scripts/build.sh web
+      - name: Build the server
+        run: ./scripts/build.sh server
+      - name: End-to-end test in Chrome (two devices, relay, pairing)
+        working-directory: web
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          FQ_E2E_ARTIFACTS: ${{ runner.temp }}/e2e
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e
+          retention-days: 7

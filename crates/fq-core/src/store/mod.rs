@@ -1436,6 +1436,16 @@ impl Replica {
         Ok(bytes)
     }
 
+    /// Every stored photo: (id, item, variant).
+    pub fn all_photos(&self) -> Result<Vec<(String, String, String)>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, item_id, variant FROM photos ORDER BY rowid")?;
+        Ok(stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?)
+    }
+
     /// Photo IDs stored for an item: (id, variant).
     pub fn photos_of(&self, item_id: &str) -> Result<Vec<(String, String)>, StoreError> {
         let mut stmt = self

@@ -47,3 +47,6 @@ deploy/server.env
 /web/build/
 /web/src/core/pkg/
 /web/dist/
+/web/public/models/
+/web/node_modules/
+/web/tests/e2e/artifacts/

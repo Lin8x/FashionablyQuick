@@ -1,11 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Search, ExternalLink, X } from "lucide-react";
 import { api } from "./api";
-import { styles } from "../../../packages/contracts/domain.js";
-import {
-  ideaCategories,
-  ideaQuery,
-} from "../../../packages/contracts/ideas.js";
+import { styles } from "./taxonomy";
+import { ideaCategories, ideaQuery } from "./ideas-search";
 const categoryNames: Record<string, string> = {
   outfit: "Outfits",
   tops: "Tops",

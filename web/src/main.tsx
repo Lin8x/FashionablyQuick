@@ -1,9 +1,6 @@
-import { BackupSettings, readCollectionFile } from "./backups";
+import { BackupSettings, runScheduledBackup } from "./backups";
 import { SectionTabs } from "./tabs";
 import { LayerControls, defaultPlan } from "./layers";
-import { DeviceManagement } from "./devices";
-import { PasswordChange } from "./admin";
-import { Management } from "./management";
 import { Inspiration } from "./ideas";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -23,7 +20,6 @@ import {
   Upload,
   Check,
   ChevronDown,
-  LogOut,
   Download,
   LockKeyhole,
   Camera,
@@ -35,7 +31,8 @@ import {
   Menu,
   Trash2,
 } from "lucide-react";
-import { categories, styles } from "../../../packages/contracts/domain.js";
+import { categories, styles } from "./taxonomy";
+import { Photo } from "./media";
 import "./style.css";
 type Item = {
   id: string;
@@ -78,13 +75,16 @@ type Outfit = {
   readOnly?: boolean;
   missingItems?: { id: string; name: string }[];
 };
-import { api, setCSRF } from "./api";
-import {
-  applyAppearance,
-  ThemePicker,
-  AccountSettings,
-  InventorySettings,
-} from "./controls";
+import { api } from "./api";
+import { applyAppearance, ThemePicker, InventorySettings } from "./controls";
+import { Start } from "./start";
+import { SyncSettings } from "./settings-sync";
+import { About } from "./about";
+import { CommandPalette } from "./palette";
+import { registerServiceWorker, onUpdate, applyUpdate } from "./updates";
+import { startAutoSync, syncNow, syncState } from "./sync";
+import { isOpen } from "./session";
+import { call } from "./core/client";
 const fresh = () =>
   ({
     name: "",
@@ -185,15 +185,11 @@ function Garment({
 }
 function ItemPicture({ item }: { item: Item }) {
   return item.photos[0] ? (
-    <img
-      src={
-        "/api/v1/media/" +
-        item.photos[0].id +
-        "?itemId=" +
-        item.id +
-        "&v=" +
-        encodeURIComponent(item.photoVersion || String(item.revision))
-      }
+    <Photo
+      photoId={item.photos[0].id}
+      itemId={item.id}
+      cutout={item.removeBackground !== false}
+      version={item.photoVersion || String(item.revision)}
       alt={item.name}
       loading="lazy"
     />
@@ -247,184 +243,6 @@ function Modal({
       </div>
       {children}
     </dialog>
-  );
-}
-function PasswordReset() {
-  const [open, setOpen] = useState(false),
-    [token, setToken] = useState(""),
-    [password, setPassword] = useState(""),
-    [message, setMessage] = useState("");
-  return (
-    <div>
-      <button
-        type="button"
-        className="text-button"
-        onClick={() => setOpen(!open)}
-      >
-        Reset password
-      </button>
-      {open && (
-        <div>
-          <p className="hint">
-            Ask an administrator for a one-time reset token.
-          </p>
-          <label>
-            Reset token
-            <input
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              autoComplete="off"
-            />
-          </label>
-          <label>
-            New password
-            <input
-              type="password"
-              value={password}
-              minLength={6}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="button secondary"
-            onClick={async () => {
-              try {
-                await api("/auth/password-reset", {
-                  method: "POST",
-                  body: JSON.stringify({ token, password }),
-                });
-                setToken("");
-                setPassword("");
-                setMessage(
-                  "Password reset. Sign in with your new password and existing authenticator.",
-                );
-              } catch (e) {
-                setMessage((e as Error).message);
-              }
-            }}
-          >
-            Reset password
-          </button>
-          <p role="status">{message}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-function Auth({ onReady }: { onReady: () => void }) {
-  const [setup, setSetup] = useState<boolean | null>(null),
-    [bootstrap, setBootstrap] = useState(false),
-    [username, setUsername] = useState(""),
-    [password, setPassword] = useState(""),
-    [code, setCode] = useState(""),
-    [secret, setSecret] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => {
-    api("/appearance/default").then((r) => applyAppearance(r.data));
-    api("/setup/status")
-      .then((r) => {
-        setSetup(r.data.needsSetup);
-        setBootstrap(r.data.bootstrapRequired);
-      })
-      .catch((e) => setError(e.message));
-  }, []);
-  return (
-    <main className="auth">
-      <form
-        className="auth-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          try {
-            const r = await api(setup ? "/setup/owner" : "/auth/login", {
-              method: "POST",
-              body: JSON.stringify({
-                username,
-                password,
-                code,
-                bootstrapSecret: secret,
-              }),
-            });
-            setCSRF(r.data.csrf);
-            onReady();
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <div className="login-heading">
-          <Shirt size={25} />
-          <strong>FashionablyQuick</strong>
-        </div>
-        <h1>{setup ? "Create owner account" : "Sign in"}</h1>
-        <label>
-          Username
-          <input
-            autoFocus
-            autoComplete="username"
-            required
-            minLength={3}
-            maxLength={32}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete={setup ? "new-password" : "current-password"}
-            minLength={setup ? 12 : 1}
-            maxLength={200}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {setup ? (
-          <p className="hint">
-            At least 12 characters. Set up an authenticator in Settings →
-            Account after signing in.
-          </p>
-        ) : (
-          <label>
-            Authenticator or recovery code{" "}
-            <span className="optional">if enabled</span>
-            <input
-              autoComplete="one-time-code"
-              maxLength={40}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </label>
-        )}
-        {setup && bootstrap && (
-          <label>
-            Server setup secret
-            <input
-              type="password"
-              required
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-            />
-          </label>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="button primary" disabled={busy || setup === null}>
-          {busy ? "Please wait…" : setup ? "Create account" : "Sign in"}
-        </button>
-        <PasswordReset />
-      </form>
-    </main>
   );
 }
 function ItemForm({
@@ -547,20 +365,12 @@ function ItemForm({
               <label className="upload-zone">
                 {preview ? (
                   <img src={preview} alt="Selected photo" />
-                ) : form.photos[0] ? (
-                  <img
-                    src={
-                      "/api/v1/media/" +
-                      form.photos[0].id +
-                      "?variant=" +
-                      (form.removeBackground === false
-                        ? "original"
-                        : "thumbnail") +
-                      "&itemId=" +
-                      saved?.id +
-                      "&v=" +
-                      encodeURIComponent(jobs.map((j) => j.updatedAt).join(","))
-                    }
+                ) : form.photos[0] && saved ? (
+                  <Photo
+                    photoId={form.photos[0].id}
+                    itemId={saved.id}
+                    cutout={form.removeBackground !== false}
+                    version={jobs.map((j) => j.updatedAt).join(",")}
                     alt={form.name}
                   />
                 ) : (
@@ -656,22 +466,18 @@ function ItemForm({
               )}
               {form.photos.length > 1 && (
                 <div className="photo-strip">
-                  {form.photos.map((p) => (
-                    <img
-                      key={p.id}
-                      src={
-                        "/api/v1/media/" +
-                        p.id +
-                        "?itemId=" +
-                        saved?.id +
-                        "&v=" +
-                        encodeURIComponent(
-                          jobs.map((j) => j.updatedAt).join(","),
-                        )
-                      }
-                      alt="Additional item view"
-                    />
-                  ))}
+                  {form.photos.map((p) =>
+                    saved ? (
+                      <Photo
+                        key={p.id}
+                        photoId={p.id}
+                        itemId={saved.id}
+                        cutout={false}
+                        version={jobs.map((j) => j.updatedAt).join(",")}
+                        alt="Additional item view"
+                      />
+                    ) : null,
+                  )}
                 </div>
               )}
             </div>
@@ -1348,10 +1154,11 @@ function SettingsPanel({
         label="Settings section"
         options={[
           ["appearance", "Appearance"],
-          ["account", "Account"],
+          ["sync", "Sync & devices"],
           ["data", "Data"],
           ["backups", "Backups"],
           ["measurements", "Measurements"],
+          ["about", "About"],
         ]}
         value={tab}
         onChange={setTab}
@@ -1367,18 +1174,13 @@ function SettingsPanel({
             <h2>Appearance</h2>
             <ThemePicker allowDefaultControls />
             <p className="hint">
-              Saved for your account. Black is the installation default until an
-              administrator changes it.
+              Saved on this device. Black is the default; Match system follows
+              your device's light or dark setting.
             </p>
           </section>
         )}
-        {tab === "account" && (
-          <>
-            <AccountSettings notify={notify} />
-            <DeviceManagement ownOnly />
-            <PasswordChange />
-          </>
-        )}
+        {tab === "sync" && <SyncSettings notify={notify} onChanged={onChanged} />}
+        {tab === "about" && <About notify={notify} />}
 
         {tab === "data" && (
           <InventorySettings
@@ -1511,21 +1313,33 @@ function SettingsPanel({
               <span className="eyebrow"></span>
               <h2>Export & restore</h2>
               <p className="muted">
-                Download your items, outfits, measurements and photos together.
-                Store a copy locally or in your own cloud drive.
+                Download your items, outfits, measurements and photos together as
+                an encrypted file. Your paired devices can open it; set a recovery
+                passphrase under Backups to open it anywhere.
               </p>
-              <a
+              <button
                 className="button secondary"
-                href="/api/v1/backups/export"
-                download
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const bytes: Uint8Array = await call("backup");
+                    const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>]));
+                    Object.assign(document.createElement("a"), {
+                      href: url,
+                      download: `fashionablyquick-${new Date().toISOString().slice(0, 10)}.fqbackup`,
+                    }).click();
+                    setTimeout(() => URL.revokeObjectURL(url), 10000);
+                  } catch (e) {
+                    notify((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
               >
                 <Download size={17} />
                 Export collection
-              </a>
-              <p className="hint">
-                Unencrypted JSON archive. Early release limit: 24 MB of photo
-                data. Store it privately.
-              </p>
+              </button>
               <hr />
               <label className="button secondary">
                 <Upload size={17} />
@@ -1533,21 +1347,17 @@ function SettingsPanel({
                 <input
                   className="visually-hidden"
                   type="file"
-                  accept="application/json,.json,.gz,application/gzip"
+                  accept=".fqbackup,application/json,.json,.gz,application/gzip,application/octet-stream"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (!f) return;
-                    if (f.size > 48 * 1024 * 1024) {
-                      notify("Backup is too large for this early release.");
-                      return;
-                    }
                     setBusy(true);
                     try {
                       setPreview(
                         (
                           await api("/backups/preview", {
                             method: "POST",
-                            body: await readCollectionFile(f),
+                            body: await f.arrayBuffer(),
                           })
                         ).data,
                       );
@@ -1743,17 +1553,23 @@ function App() {
       setLoading(false);
     }
   };
+  const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => {
-    api("/auth/session")
-      .then((r) => {
-        setCSRF(r.data.csrf);
-        api("/appearance").then((a) =>
-          applyAppearance(a.data.personal || a.data.default),
-        );
-        setReady(true);
-      })
-      .catch(() => setReady(false));
+    api("/appearance").then((a) =>
+      applyAppearance(a.data.personal || a.data.default),
+    );
+    setReady(isOpen());
+    registerServiceWorker().catch(() => {});
+    const off = onUpdate(setUpdateReady);
+    return () => {
+      off();
+    };
   }, []);
+  useEffect(() => {
+    if (!ready) return;
+    startAutoSync();
+    runScheduledBackup().catch(() => {});
+  }, [ready]);
   useEffect(() => {
     if (ready) {
       load();
@@ -1816,16 +1632,7 @@ function App() {
       </div>
     );
   if (!ready)
-    return (
-      <Auth
-        onReady={() => {
-          api("/appearance").then((a) =>
-            applyAppearance(a.data.personal || a.data.default),
-          );
-          setReady(true);
-        }}
-      />
-    );
+    return <Start onReady={() => setReady(true)} />;
   const visible = items
     .filter(
       (i) =>
@@ -1878,16 +1685,32 @@ function App() {
     Inspiration: ["Inspiration", "Explore looks, clothing and beauty."],
     Outfits: ["Outfits", `${outfits.length} saved`],
     Settings: ["Settings", ""],
-    Management: [
-      "Management",
-      "Accounts and permissions you are allowed to manage.",
-    ],
+    Management: ["Settings", ""],
   };
   return (
     <div className="app">
       <button className="skip-link" onClick={() => headingRef.current?.focus()}>
         Skip to workspace
       </button>
+      <CommandPalette
+        commands={[
+          ...["Closet", "Today", "Outfits", "Inspiration", "Settings"].map(
+            (p) => ({ id: "go-" + p, label: "Go to " + p, run: () => setPage(p) }),
+          ),
+          { id: "add-item", label: "Add an item", hint: "Closet", run: () => (setPage("Closet"), setEditItem(null)) },
+          { id: "new-outfit", label: "New outfit", run: () => (setPage("Outfits"), setInitial([]), setEditOutfit(null)) },
+          { id: "sync", label: "Sync now", run: () => syncNow().then(() => (notify("Synced."), load())).catch((e) => notify(e.message)) },
+          { id: "lock", label: "Lock closet", run: () => api("/auth/logout", { method: "POST" }).then(() => setReady(false)) },
+        ]}
+      />
+      {updateReady && (
+        <div className="update-banner" role="status">
+          A new version is ready.{" "}
+          <button className="button primary small" onClick={applyUpdate}>
+            Reload
+          </button>
+        </div>
+      )}
       {mobileNav && (
         <button
           className="navigation-backdrop"
@@ -1911,11 +1734,8 @@ function App() {
             setPage("Closet");
           }}
         >
-          <span className="brand-mark">
-            <Shirt size={23} />
-          </span>
+          <img className="brand-icon" src="/icon.svg" alt="" width="28" height="28" />
           fashionably<span>quick</span>
-          <i>®</i>
         </a>
         <button
           className="icon-button mobile-close"
@@ -1969,12 +1789,14 @@ function App() {
             <div>
               <strong>{accountLabel}</strong>
               <small>
-                <span className="status-dot" /> Private collection
+                <span className="status-dot" />{" "}
+                {syncState().enabled ? "Synced closet" : "On this device"}
               </small>
             </div>
             <button
               className="icon-button"
-              aria-label="Sign out"
+              aria-label="Lock closet"
+              title="Lock closet"
               onClick={async () => {
                 try {
                   await api("/auth/logout", { method: "POST" });
@@ -2000,7 +1822,7 @@ function App() {
                 }
               }}
             >
-              <LogOut size={17} />
+              <Lock size={17} />
             </button>
           </div>
         </div>
@@ -2611,9 +2433,7 @@ function App() {
           <div hidden={page !== "Inspiration"}>
             <Inspiration />
           </div>
-          {page === "Management" && management.allowed && (
-            <Management admin={management.admin} />
-          )}
+
           {page === "Settings" && (
             <SettingsPanel notify={notify} items={items} onChanged={load} />
           )}

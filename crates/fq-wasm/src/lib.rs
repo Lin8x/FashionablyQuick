@@ -284,6 +284,42 @@ pub mod api {
             self.replica.put_photo(item_id, variant, bytes).map_err(err)
         }
 
+        /// Stores a photo under a given ID (cutouts are named after their original).
+        pub fn put_photo_with_id(
+            &mut self,
+            id: &str,
+            item_id: &str,
+            variant: &str,
+            bytes: &[u8],
+        ) -> JsResult<()> {
+            self.replica
+                .put_photo_with_id(id, item_id, variant, bytes)
+                .map_err(err)
+        }
+
+        /// Every stored photo as JSON `[[id, item, variant], ...]`.
+        pub fn all_photos(&self) -> JsResult<String> {
+            to_json(&self.replica.all_photos().map_err(err)?)
+        }
+
+        /// A photo's encrypted bytes, for uploading to the relay.
+        pub fn sealed_photo(&self, id: &str) -> JsResult<Vec<u8>> {
+            self.replica.sealed_photo(id).map_err(err)
+        }
+
+        /// Stores an encrypted photo downloaded from the relay (checked by decrypting it).
+        pub fn put_sealed_photo(
+            &mut self,
+            id: &str,
+            item_id: &str,
+            variant: &str,
+            sealed: &[u8],
+        ) -> JsResult<()> {
+            self.replica
+                .put_sealed_photo(id, item_id, variant, sealed)
+                .map_err(err)
+        }
+
         /// Reads a photo.
         pub fn photo(&self, id: &str) -> JsResult<Vec<u8>> {
             self.replica.photo(id).map_err(err)
@@ -585,6 +621,17 @@ mod bindings {
                     .and_then(|v| x.set_field(&a_, &b_, &c_, &v))),
                 "putPhoto" => s(x.put_photo(&a_, &b_, &by)),
                 "photo" => bin(x.photo(&a_)),
+                "putPhotoWithId" => u(x.put_photo_with_id(&a_, &b_, &c_, &by)),
+                "allPhotos" => s(x.all_photos()),
+                "sealedPhoto" => bin(x.sealed_photo(&a_)),
+                "putSealedPhoto" => u(serde_json::from_str::<Vec<String>>(&a_)
+                    .map_err(|e| e.to_string())
+                    .and_then(|v| {
+                        if v.len() != 3 {
+                            return Err("expected [id, item, variant]".to_string());
+                        }
+                        x.put_sealed_photo(&v[0], &v[1], &v[2], &by)
+                    })),
                 "photosOf" => s(x.photos_of(&a_)),
                 "backup" => bin(x.backup(a)),
                 "restoreFrom" => s(x.restore_from(&by, a, b_ == "apply")),
@@ -680,6 +727,24 @@ mod tests {
             m
         );
         assert!(unwrap_master(&sealed, "wrong").is_err());
+    }
+
+    /// web/src/taxonomy.json is the core's taxonomy. Regenerate with
+    /// `FQ_WRITE_TAXONOMY=1 cargo test -p fq-wasm taxonomy_file`.
+    #[test]
+    fn taxonomy_file_matches_the_core() {
+        let want: serde_json::Value = serde_json::from_str(&taxonomy().unwrap()).unwrap();
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/src/taxonomy.json");
+        if std::env::var("FQ_WRITE_TAXONOMY").is_ok() {
+            std::fs::write(&path, serde_json::to_string_pretty(&want).unwrap() + "\n").unwrap();
+        }
+        let have: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            have, want,
+            "web/src/taxonomy.json is out of date; see this test's comment"
+        );
     }
 
     #[test]

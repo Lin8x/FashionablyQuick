@@ -1,0 +1,125 @@
+{
+  "categories": [
+    {
+      "id": "tops",
+      "label": "Tops",
+      "slot": "top"
+    },
+    {
+      "id": "bottoms",
+      "label": "Trousers / jeans",
+      "slot": "bottom"
+    },
+    {
+      "id": "shorts",
+      "label": "Shorts",
+      "slot": "bottom"
+    },
+    {
+      "id": "skirts",
+      "label": "Skirts",
+      "slot": "bottom"
+    },
+    {
+      "id": "onepiece",
+      "label": "Dresses & one-pieces",
+      "slot": "onepiece"
+    },
+    {
+      "id": "outerwear",
+      "label": "Jackets & coats (outer layers)",
+      "slot": "outerwear"
+    },
+    {
+      "id": "footwear",
+      "label": "Shoes",
+      "slot": "footwear"
+    },
+    {
+      "id": "accessories",
+      "label": "Accessories",
+      "slot": "accessory"
+    },
+    {
+      "id": "intimates",
+      "label": "Base layers & intimates",
+      "slot": "base"
+    },
+    {
+      "id": "activewear",
+      "label": "Activewear",
+      "slot": "top"
+    },
+    {
+      "id": "swimwear",
+      "label": "Swimwear",
+      "slot": "onepiece"
+    },
+    {
+      "id": "sleepwear",
+      "label": "Sleepwear",
+      "slot": "onepiece"
+    },
+    {
+      "id": "face",
+      "label": "Face makeup",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "eyes",
+      "label": "Eyes & brows",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "lips",
+      "label": "Lips",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "nails",
+      "label": "Nails",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "skincare",
+      "label": "Skin & body care",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "hair",
+      "label": "Hair & grooming",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "fragrance",
+      "label": "Fragrance",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "tools",
+      "label": "Beauty tools",
+      "slot": "cosmetic"
+    },
+    {
+      "id": "other",
+      "label": "Other",
+      "slot": "other"
+    }
+  ],
+  "styles": [
+    "Classic",
+    "Minimalist",
+    "Casual",
+    "Streetwear",
+    "Cottagecore",
+    "Alternative",
+    "Vintage",
+    "Romantic",
+    "Sporty",
+    "Formal",
+    "Bohemian",
+    "Gothic",
+    "Preppy",
+    "Techwear"
+  ]
+}
