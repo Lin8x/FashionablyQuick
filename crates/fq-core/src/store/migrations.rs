@@ -33,6 +33,13 @@ pub const MIGRATIONS: &[&str] = &[
         id TEXT PRIMARY KEY, item_id TEXT NOT NULL, variant TEXT NOT NULL,
         sha256 TEXT NOT NULL, bytes INTEGER NOT NULL) STRICT;
     "#,
+    // 2: outgoing relay messages (key updates, share packages) and shares received from friends.
+    r#"
+    CREATE TABLE messages(
+        id TEXT PRIMARY KEY, kind TEXT NOT NULL, body BLOB NOT NULL,
+        created_ms INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0) STRICT;
+    CREATE TABLE received_shares(share_id TEXT PRIMARY KEY, data BLOB NOT NULL) STRICT;
+    "#,
 ];
 
 /// Why the schema couldn't be brought up to date.

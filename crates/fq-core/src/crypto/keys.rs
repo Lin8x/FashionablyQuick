@@ -148,9 +148,148 @@ pub fn open_photo(
     )
 }
 
+/// Every generation of a collection's data key. New data is sealed with the current key; old
+/// data stays readable through the key ID in each envelope header. A key is rotated when a
+/// device is removed, so it can't read anything written afterwards.
+#[derive(Clone, Default)]
+pub struct KeyRing {
+    keys: Vec<(u32, SecretKey)>,
+}
+
+impl std::fmt::Debug for KeyRing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let ids: Vec<String> = self
+            .keys
+            .iter()
+            .map(|(e, k)| format!("{e}:{}", k.key_id()))
+            .collect();
+        write!(f, "KeyRing({})", ids.join(", "))
+    }
+}
+
+impl KeyRing {
+    /// A ring with one key at epoch 0.
+    pub fn new(first: SecretKey) -> Self {
+        Self {
+            keys: vec![(0, first)],
+        }
+    }
+
+    /// Adds a key (ignored if already present). Returns true if it was new.
+    pub fn add(&mut self, epoch: u32, key: SecretKey) -> bool {
+        if self.keys.iter().any(|(_, k)| k.key_id() == key.key_id()) {
+            return false;
+        }
+        self.keys.push((epoch, key));
+        true
+    }
+
+    /// The key new data is sealed with: highest epoch, ties broken by key ID, so devices that
+    /// rotated at the same time all settle on the same key.
+    pub fn current(&self) -> &SecretKey {
+        &self
+            .keys
+            .iter()
+            .max_by(|a, b| a.0.cmp(&b.0).then(a.1.key_id().cmp(&b.1.key_id())))
+            .expect("a key ring is never empty")
+            .1
+    }
+
+    /// The current epoch.
+    pub fn epoch(&self) -> u32 {
+        self.keys.iter().map(|(e, _)| *e).max().unwrap_or(0)
+    }
+
+    /// Every key with its epoch.
+    pub fn all(&self) -> impl Iterator<Item = (u32, &SecretKey)> {
+        self.keys.iter().map(|(e, k)| (*e, k))
+    }
+
+    /// The key with this ID.
+    pub fn get(&self, id: super::KeyId) -> Option<&SecretKey> {
+        self.keys
+            .iter()
+            .find(|(_, k)| k.key_id() == id)
+            .map(|(_, k)| k)
+    }
+
+    /// The key an envelope (or a record sealed with [`seal_record`]) names in its header.
+    pub fn for_envelope(&self, data: &[u8]) -> Result<&SecretKey, CryptoError> {
+        self.get(envelope::header(data)?.key_id)
+            .ok_or(CryptoError::WrongKey)
+    }
+
+    /// Seals a record with the current key.
+    pub fn seal_record(
+        &self,
+        kind: &str,
+        id: &str,
+        plaintext: &[u8],
+    ) -> Result<Vec<u8>, CryptoError> {
+        seal_record(self.current(), kind, id, plaintext)
+    }
+
+    /// Opens a record sealed with any key in the ring.
+    pub fn open_record(&self, kind: &str, id: &str, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        open_record(self.for_envelope(sealed)?, kind, id, sealed)
+    }
+
+    /// Seals a photo with the current key.
+    pub fn seal_photo(&self, photo_id: &str, bytes: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        seal_photo(self.current(), photo_id, bytes)
+    }
+
+    /// Opens a photo whose file key was wrapped by any key in the ring.
+    pub fn open_photo(&self, photo_id: &str, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        let (wrapped, _) = photo_parts(sealed)?;
+        open_photo(self.for_envelope(wrapped)?, photo_id, sealed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn key_ring_reads_old_generations_and_writes_with_the_newest() {
+        let old = SecretKey::generate().unwrap();
+        let mut ring = KeyRing::new(old.clone());
+        let before = ring.seal_record("item", "1", b"old").unwrap();
+        let photo = ring.seal_photo("p", b"img").unwrap();
+        let new = SecretKey::generate().unwrap();
+        assert!(ring.add(1, new.clone()));
+        assert!(!ring.add(1, new.clone()), "adding twice is a no-op");
+        assert_eq!(ring.current(), &new);
+        assert_eq!(ring.open_record("item", "1", &before).unwrap(), b"old");
+        assert_eq!(ring.open_photo("p", &photo).unwrap(), b"img");
+        let after = ring.seal_record("item", "1", b"new").unwrap();
+        assert_eq!(envelope::header(&after).unwrap().key_id, new.key_id());
+        // A device holding only the old key can't read new data.
+        assert_eq!(
+            open_record(&old, "item", "1", &after),
+            Err(CryptoError::WrongKey)
+        );
+        assert_eq!(
+            KeyRing::new(old).open_record("item", "1", &after),
+            Err(CryptoError::WrongKey)
+        );
+    }
+
+    #[test]
+    fn concurrent_rotations_settle_on_the_same_key() {
+        let base = SecretKey::generate().unwrap();
+        let (x, y) = (
+            SecretKey::generate().unwrap(),
+            SecretKey::generate().unwrap(),
+        );
+        let mut a = KeyRing::new(base.clone());
+        a.add(1, x.clone());
+        a.add(1, y.clone());
+        let mut b = KeyRing::new(base);
+        b.add(1, y);
+        b.add(1, x);
+        assert_eq!(a.current(), b.current());
+    }
 
     #[test]
     fn wrap_round_trip_and_purpose_binding() {

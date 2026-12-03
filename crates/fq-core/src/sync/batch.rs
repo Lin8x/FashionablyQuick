@@ -12,6 +12,7 @@
 
 use super::Op;
 use crate::crypto::identity::{DeviceIdentity, HybridSignature, PublicIdentity};
+use crate::crypto::keys::KeyRing;
 use crate::crypto::{CryptoError, SecretKey, envelope};
 
 /// Magic for a sync batch.
@@ -68,6 +69,16 @@ pub fn open(
     sender: &PublicIdentity,
     bytes: &[u8],
 ) -> Result<Vec<Op>, BatchError> {
+    open_with(collection, &KeyRing::new(key.clone()), sender, bytes)
+}
+
+/// [`open`] with whichever key of the ring the batch was sealed with.
+pub fn open_with(
+    collection: &str,
+    ring: &KeyRing,
+    sender: &PublicIdentity,
+    bytes: &[u8],
+) -> Result<Vec<Op>, BatchError> {
     if bytes.len() < 6 || &bytes[..4] != MAGIC {
         return Err(BatchError::Invalid("not a sync batch"));
     }
@@ -82,7 +93,7 @@ pub fn open(
         &[&context(collection)[..], body].concat(),
         &sig,
     )?;
-    let compressed = envelope::open(key, &context(collection), body)?;
+    let compressed = envelope::open(ring.for_envelope(body)?, &context(collection), body)?;
     let json = zstd::bulk::decompress(&compressed, MAX_PLAINTEXT)
         .map_err(|_| BatchError::Invalid("decompression"))?;
     let ops: Vec<Op> =

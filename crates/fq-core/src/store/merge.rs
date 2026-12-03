@@ -35,7 +35,21 @@ impl Replica {
     /// The key automatic backups are encrypted with. Derived from the collection key, so any
     /// paired device can open them.
     pub fn backup_key(&self) -> SecretKey {
-        self.data_key.derive(b"fashionablyquick backup key v1")
+        self.keys
+            .current()
+            .derive(b"fashionablyquick backup key v1")
+    }
+
+    /// Backup keys of every key generation, newest first: an older automatic backup opens with
+    /// the key that was current when it was made.
+    pub fn backup_keys(&self) -> Vec<SecretKey> {
+        let mut all: Vec<(u32, SecretKey)> = self
+            .keys
+            .all()
+            .map(|(e, k)| (e, k.derive(b"fashionablyquick backup key v1")))
+            .collect();
+        all.sort_by_key(|k| std::cmp::Reverse(k.0));
+        all.into_iter().map(|(_, k)| k).collect()
     }
 
     fn exists(&self, kind: &str, id: &str) -> Result<bool, StoreError> {

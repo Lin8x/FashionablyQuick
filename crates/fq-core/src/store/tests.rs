@@ -679,3 +679,394 @@ fn profile_preferences_outfits_and_wear() {
     assert_eq!(a.replica.preferences().unwrap().cohesion, 75);
     assert_eq!(a.replica.wear_events().unwrap(), vec![wear]);
 }
+
+fn deliver_key_updates(from: &Dev, to: &mut Dev) -> Vec<bool> {
+    from.replica
+        .outgoing()
+        .unwrap()
+        .into_iter()
+        .filter(|m| m.kind == "keys")
+        .map(|m| {
+            to.replica
+                .receive_key_update(from.replica.device_id(), &m.body)
+                .unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn removing_a_device_rotates_the_key() {
+    let mut a = Dev::first("laptop");
+    let mut b = Dev::joined(&mut a, "phone");
+    let mut c = Dev::joined(&mut a, "old tablet");
+    sync_all(&mut [&mut a, &mut b, &mut c]);
+    a.replica.put_item(&mut shirt("Before")).unwrap();
+    sync_all(&mut [&mut a, &mut b, &mut c]);
+    assert_eq!(c.replica.items().unwrap().len(), 1);
+
+    let c_id = c.replica.device_id().to_string();
+    a.replica.revoke_device(&c_id).unwrap();
+    assert_eq!(a.replica.key_epoch(), 1);
+    a.replica.put_item(&mut shirt("After")).unwrap();
+
+    // B gets the batch before the key: held, then applied when the key arrives.
+    assert!(b.receive(&a).is_err());
+    assert_eq!(deliver_key_updates(&a, &mut b), vec![true]);
+    assert_eq!(
+        b.replica.items().unwrap().len(),
+        2,
+        "held batch applied once the new key arrived"
+    );
+    assert_eq!(b.replica.key_epoch(), 1);
+
+    // C, removed, gets nothing it can use.
+    assert_eq!(deliver_key_updates(&a, &mut c), vec![false]);
+    let _ = c.receive(&a);
+    let names: Vec<String> = c
+        .replica
+        .items()
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    assert_eq!(
+        names,
+        ["Before"],
+        "the removed device can't read data written after its removal"
+    );
+
+    // B's own new writes use the new key and still reach A; C can't read them either.
+    b.advance(10);
+    b.replica.put_item(&mut shirt("From B")).unwrap();
+    a.receive(&b).unwrap();
+    assert_eq!(a.replica.items().unwrap().len(), 3);
+    let _ = c.receive(&b);
+    assert_eq!(c.replica.items().unwrap().len(), 1);
+}
+
+#[test]
+fn a_device_paired_after_rotation_reads_all_history() {
+    let mut a = Dev::first("laptop");
+    let mut b = Dev::joined(&mut a, "phone");
+    sync_all(&mut [&mut a, &mut b]);
+    a.replica.put_item(&mut shirt("Old key")).unwrap();
+    a.replica.revoke_device(b.replica.device_id()).unwrap();
+    a.replica.put_item(&mut shirt("New key")).unwrap();
+    let mut d = Dev::joined(&mut a, "new phone");
+    d.receive(&a).unwrap();
+    assert_eq!(d.replica.items().unwrap().len(), 2);
+    assert_eq!(d.replica.key_epoch(), 1);
+    // And the keys survive a restart.
+    let d = d.reopen();
+    assert_eq!(d.replica.items().unwrap().len(), 2);
+}
+
+#[test]
+fn simultaneous_rotations_converge_on_one_key() {
+    let mut a = Dev::first("a");
+    let mut b = Dev::joined(&mut a, "b");
+    let c = Dev::joined(&mut a, "c");
+    let mut d = Dev::joined(&mut a, "d");
+    sync_all(&mut [&mut a, &mut b, &mut d]);
+    // A removes C while D... also rotates (for example after removing another device).
+    a.replica.revoke_device(c.replica.device_id()).unwrap();
+    d.replica.rotate_key().unwrap();
+    deliver_key_updates(&a, &mut b);
+    deliver_key_updates(&a, &mut d);
+    deliver_key_updates(&d, &mut a);
+    deliver_key_updates(&d, &mut b);
+    let current = |x: &Dev| x.replica.keys.current().key_id();
+    assert_eq!(current(&a), current(&b));
+    assert_eq!(current(&a), current(&d));
+}
+
+#[test]
+fn key_updates_are_checked() {
+    let mut a = Dev::first("a");
+    let mut b = Dev::joined(&mut a, "b");
+    let c = Dev::joined(&mut a, "c");
+    sync_all(&mut [&mut a, &mut b]);
+    a.replica.revoke_device(c.replica.device_id()).unwrap();
+    let msg = a
+        .replica
+        .outgoing()
+        .unwrap()
+        .into_iter()
+        .find(|m| m.kind == "keys")
+        .unwrap();
+    let mut bad = msg.body.clone();
+    let n = bad.len() - 3;
+    bad[n] ^= 1;
+    assert!(
+        b.replica
+            .receive_key_update(a.replica.device_id(), &bad)
+            .is_err(),
+        "tampered update"
+    );
+    assert!(
+        b.replica
+            .receive_key_update(&"0".repeat(16), &msg.body)
+            .is_err(),
+        "unknown sender"
+    );
+    let stranger = Dev::first("stranger");
+    let other = stranger.replica.device_id().to_string();
+    assert!(b.replica.receive_key_update(&other, &msg.body).is_err());
+    assert!(
+        b.replica
+            .receive_key_update(a.replica.device_id(), &msg.body)
+            .unwrap()
+    );
+    a.replica.mark_messages_sent(&[msg.id]).unwrap();
+    assert!(a.replica.outgoing().unwrap().is_empty());
+}
+
+#[test]
+fn a_batch_waiting_for_its_key_doesnt_block_other_syncing() {
+    let mut a = Dev::first("a");
+    let mut b = Dev::joined(&mut a, "b");
+    let c = Dev::joined(&mut a, "c");
+    let mut d = Dev::joined(&mut a, "d");
+    sync_all(&mut [&mut a, &mut b, &mut d]);
+    a.replica.revoke_device(c.replica.device_id()).unwrap();
+    a.replica.put_item(&mut shirt("New key")).unwrap();
+    assert!(b.receive(&a).is_err(), "held: key not here yet");
+    // Other syncing still works while that batch waits.
+    d.replica.put_item(&mut shirt("From D")).unwrap();
+    b.receive(&d).unwrap();
+    assert_eq!(b.replica.held().unwrap().len(), 1);
+    deliver_key_updates(&a, &mut b);
+    assert!(b.replica.held().unwrap().is_empty());
+}
+
+// ------------------------------------------------------------------ friend shares
+
+fn invites(from: &Dev) -> Vec<Vec<u8>> {
+    from.replica
+        .outgoing()
+        .unwrap()
+        .into_iter()
+        .filter(|m| m.kind == "share-key")
+        .map(|m| m.body)
+        .collect()
+}
+
+fn latest_package(from: &Dev) -> Vec<u8> {
+    from.replica
+        .outgoing()
+        .unwrap()
+        .into_iter()
+        .rfind(|m| m.kind == "share")
+        .unwrap()
+        .body
+}
+
+#[test]
+fn friends_get_a_read_only_copy_of_what_was_shared() {
+    let mut me = Dev::first("my phone");
+    let mut jeans = shirt("Dark jeans");
+    jeans.category_id = Some("bottoms".into());
+    let mut top = shirt("Linen shirt");
+    let mut secret = shirt("Not shared");
+    for i in [&mut jeans, &mut top, &mut secret] {
+        me.replica.put_item(i).unwrap();
+    }
+    me.replica
+        .put_photo(&top.id, "original", b"\x89PNG\r\n\x1a\nshirt")
+        .unwrap();
+    let mut outfit = crate::domain::Outfit {
+        id: crate::domain::new_id(),
+        name: "Weekend".into(),
+        item_ids: vec![top.id.clone(), jeans.id.clone()],
+        occasion: String::new(),
+        notes: String::new(),
+        missing_items: vec![],
+    };
+    me.replica.put_outfit(&mut outfit).unwrap();
+    let mut profile = crate::domain::Profile::default();
+    profile.measurements.insert("waist".into(), 80.0);
+    me.replica.put_profile(&profile).unwrap();
+
+    // A friend with two devices.
+    let mut friend = Dev::first("friend phone");
+    let mut friend_tablet = Dev::joined(&mut friend, "friend tablet");
+    let share = me
+        .replica
+        .create_share(
+            "For Sam",
+            ShareScope::Selected {
+                items: vec![],
+                outfits: vec![outfit.id.clone()],
+            },
+            &[
+                friend.replica.public_identity(),
+                friend_tablet.replica.public_identity(),
+            ],
+        )
+        .unwrap();
+    let inv = invites(&me);
+    assert_eq!(inv.len(), 2);
+    let owner = me.replica.public_identity();
+    // Each invitation opens only on its own device.
+    assert!(friend.replica.accept_share(&owner, &inv[1]).is_err());
+    assert_eq!(friend.replica.accept_share(&owner, &inv[0]).unwrap(), share);
+    assert_eq!(
+        friend_tablet.replica.accept_share(&owner, &inv[1]).unwrap(),
+        share
+    );
+
+    let pkg = latest_package(&me);
+    let copy = friend.replica.receive_share_package(&pkg).unwrap();
+    let mut names: Vec<&str> = copy.items.iter().map(|i| i.name.as_str()).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["Dark jeans", "Linen shirt"],
+        "the outfit brings its items, nothing else"
+    );
+    assert_eq!(copy.photos.len(), 1);
+    assert_eq!(copy.outfits[0].name, "Weekend");
+    assert!(copy.profile.is_none() && copy.wear.is_empty() && copy.preferences.is_none());
+    assert_eq!(
+        friend.replica.shared_snapshot(&share).unwrap().unwrap(),
+        copy
+    );
+    assert!(friend_tablet.replica.receive_share_package(&pkg).is_ok());
+    // The friend's own closet is untouched; the copy is separate and read-only.
+    assert!(friend.replica.items().unwrap().is_empty());
+    assert_eq!(friend.replica.shared_with_me().unwrap()[0].name, "For Sam");
+}
+
+#[test]
+fn share_packages_are_checked_and_never_rolled_back() {
+    let mut me = Dev::first("me");
+    me.replica.put_item(&mut shirt("One")).unwrap();
+    let mut friend = Dev::first("friend");
+    let share = me
+        .replica
+        .create_share(
+            "all",
+            ShareScope::Everything,
+            &[friend.replica.public_identity()],
+        )
+        .unwrap();
+    friend
+        .replica
+        .accept_share(&me.replica.public_identity(), &invites(&me)[0])
+        .unwrap();
+    let first = latest_package(&me);
+    me.advance(1000);
+    me.replica.put_item(&mut shirt("Two")).unwrap();
+    me.replica.publish_share(&share).unwrap();
+    let second = latest_package(&me);
+    assert_eq!(
+        friend
+            .replica
+            .receive_share_package(&second)
+            .unwrap()
+            .items
+            .len(),
+        2
+    );
+    assert!(
+        friend.replica.receive_share_package(&first).is_err(),
+        "an older package is refused"
+    );
+    let mut bad = second.clone();
+    let n = bad.len() - 10;
+    bad[n] ^= 1;
+    assert!(friend.replica.receive_share_package(&bad).is_err());
+    // A package signed by someone else is refused.
+    let mut impostor = Dev::first("impostor");
+    impostor.replica.put_item(&mut shirt("Fake")).unwrap();
+    let fake = impostor
+        .replica
+        .create_share(
+            "x",
+            ShareScope::Everything,
+            &[friend.replica.public_identity()],
+        )
+        .unwrap();
+    let _ = fake;
+    // The impostor's package relabelled with my share's ID fails the signature check.
+    let mut forged = latest_package(&impostor);
+    let at = 6 + u16::from_be_bytes([forged[4], forged[5]]) as usize;
+    forged[at..at + 36].copy_from_slice(share.as_bytes());
+    assert!(matches!(
+        friend.replica.receive_share_package(&forged),
+        Err(StoreError::Crypto(_))
+    ));
+    // An invitation from someone other than the claimed owner is refused.
+    assert!(
+        friend
+            .replica
+            .accept_share(&me.replica.public_identity(), &invites(&impostor)[0])
+            .is_err()
+    );
+}
+
+#[test]
+fn revoked_shares_are_deleted_on_the_friends_side() {
+    let mut me = Dev::first("me");
+    me.replica.put_item(&mut shirt("One")).unwrap();
+    let mut friend = Dev::first("friend");
+    let share = me
+        .replica
+        .create_share(
+            "all",
+            ShareScope::Everything,
+            &[friend.replica.public_identity()],
+        )
+        .unwrap();
+    friend
+        .replica
+        .accept_share(&me.replica.public_identity(), &invites(&me)[0])
+        .unwrap();
+    friend
+        .replica
+        .receive_share_package(&latest_package(&me))
+        .unwrap();
+    me.replica.revoke_share(&share).unwrap();
+    assert!(
+        me.replica.publish_share(&share).is_err(),
+        "no packages after revoking"
+    );
+    assert!(me.replica.shares().unwrap()[0].revoked);
+    let notice = me
+        .replica
+        .outgoing()
+        .unwrap()
+        .into_iter()
+        .find(|m| m.kind == "share-revoke")
+        .unwrap()
+        .body;
+    let mut forged = notice.clone();
+    forged[20] ^= 1; // inside the signature
+    assert!(friend.replica.receive_share_revocation(&forged).is_err());
+    let mut other = notice.clone();
+    let n = other.len() - 1;
+    other[n] ^= 1; // names a share the friend doesn't have: nothing to delete
+    assert!(!friend.replica.receive_share_revocation(&other).unwrap());
+    assert!(friend.replica.receive_share_revocation(&notice).unwrap());
+    assert!(friend.replica.shared_with_me().unwrap().is_empty());
+    assert!(friend.replica.shared_snapshot(&share).unwrap().is_none());
+}
+
+#[test]
+fn shares_sync_to_the_owners_other_devices() {
+    let mut phone = Dev::first("phone");
+    let mut laptop = Dev::joined(&mut phone, "laptop");
+    let friend = Dev::first("friend");
+    let share = phone
+        .replica
+        .create_share(
+            "all",
+            ShareScope::Everything,
+            &[friend.replica.public_identity()],
+        )
+        .unwrap();
+    laptop.receive(&phone).unwrap();
+    assert_eq!(laptop.replica.shares().unwrap()[0].id, share);
+    // The laptop can publish updates for it, and they verify on the friend's side.
+    laptop.replica.publish_share(&share).unwrap();
+}

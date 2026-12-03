@@ -212,6 +212,47 @@ to avoid asking for the passphrase on every scheduled backup, the app can keep t
 Any paired device can add devices. Removing a device marks it revoked in the synced device list;
 its later batches are refused by every device once that change arrives.
 
+## Key rotation
+
+Removing a device marks it revoked and rotates the collection key: the removing device makes a
+new key (the next epoch), seals it to every remaining device, and signs the update.
+
+```text
+"FQR1" | u16 signature length | hybrid signature ("key-update") | payload JSON
+payload = { collection, epoch, keyId, entries: { <device id>: base64(sealed to that device) } }
+sealed plaintext = u32 epoch | 32-byte key        (context "key-update/<collection id>")
+```
+
+Each device keeps every key generation (each wrapped under its master key). New data is sealed
+with the current key; older data opens with the key its envelope header names. A batch sealed
+with a key that hasn't arrived yet is held and applied when the key update comes. If two devices
+rotate at the same time, everyone ends up with both keys and uses the one with the highest epoch
+(ties broken by key ID). A device paired later receives every generation, so it can read all
+history. The removed device keeps what it already had but can't read anything written after the
+rotation.
+
+## Friend shares
+
+A share is read-only access for chosen friend devices to everything, or to chosen items and
+outfits (outfits bring the items and photos they show). Measurements, wear history and
+preferences are never shared.
+
+- Each share has a random key, stored in the owner's synced share record (encrypted like any
+  field), so all the owner's devices can publish it.
+- **Invitation**, one per friend device: `u32 signature length | signature ("share-invite") |
+  share ID (36) | sealed to that device (context "share-invite/<share id>")`. The sealed JSON
+  holds the share ID, name, key and the owner's device public keys. The friend checks the
+  signature against the owner device whose fingerprint they compared.
+- **Package**: `"FQH1" | u16 signature length | signature ("share-package") | share ID (36) |
+  u64 sequence | FQB1 backup with a key slot for the share key`. The friend accepts it only if an
+  owner device signed it and its sequence is newer than the last one, so the relay can't swap
+  in another closet or roll a share back.
+- **Revocation**: `"FQX1" | u16 signature length | signature ("share-revoke") | share ID`. The
+  owner stops publishing and clears the key from the share record; the friend's app deletes its
+  copy when the notice arrives. Nothing can make a friend forget what they already saw.
+
+The friend keeps received shares in their own replica, encrypted under their own collection key.
+
 ## Storage at rest
 
 A replica directory holds `closet.db` (SQLite, mode 0600, `secure_delete` on) and
@@ -253,11 +294,9 @@ devices under randomized delivery).
 ## Known gaps
 
 - **No independent audit** of the design or code.
-- **Removing a device doesn't rotate the collection key.** A removed device can't sync anymore,
-  but if it kept a copy of the key it could still decrypt ciphertext it obtains. Key rotation is
-  planned.
-- **Friend shares** (read-only copies sealed to a friend's devices) are designed on these
-  primitives but not implemented yet.
+- **Shares and device removal.** Rotating the collection key doesn't rotate the keys of
+  existing shares, which a removed device of the owner knew. Revoke and re-create a share to
+  cut it off.
 - **The OS keystore test** runs only by hand (`cargo test -- --ignored` on a desktop session), not
   in CI. Android and iOS keystores aren't implemented yet.
 - **Backups are built in memory**, not streamed; very large photo collections need a lot of RAM.

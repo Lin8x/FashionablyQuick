@@ -25,7 +25,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Kinds of synced records.
-pub const RECORD_KINDS: &[&str] = &["item", "outfit", "profile", "wear", "preferences", "device"];
+pub const RECORD_KINDS: &[&str] = &[
+    "item",
+    "outfit",
+    "profile",
+    "wear",
+    "preferences",
+    "device",
+    "share",
+];
 
 /// One field write.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

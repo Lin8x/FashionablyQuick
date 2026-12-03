@@ -14,10 +14,15 @@
 
 mod merge;
 mod migrations;
+mod rotation;
+mod shares;
 pub use merge::MergeReport;
 pub use migrations::{MigrationError, latest as schema_version};
+pub use rotation::Outgoing;
+pub use shares::{ReceivedShare, Share, ShareScope};
 
 use crate::crypto::identity::{DeviceIdentity, PublicIdentity, seal_to};
+use crate::crypto::keys::KeyRing;
 use crate::crypto::{CryptoError, SecretKey, keys};
 use crate::domain::{Item, Outfit, Profile, ValidationErrors, WearEvent};
 use crate::sync::batch::{self, BatchError, device_id};
@@ -143,7 +148,8 @@ pub struct Replica {
     conn: Connection,
     dir: PathBuf,
     collection: String,
-    data_key: SecretKey,
+    keys: KeyRing,
+    master: SecretKey,
     identity: DeviceIdentity,
     device: String,
     clock: Clock,
@@ -188,7 +194,62 @@ fn text(v: Option<Vec<u8>>, what: &'static str) -> Result<String, StoreError> {
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Invitation {
     collection: String,
-    key: String,
+    /// Every key generation (epoch, base64 key), so the new device can read all history.
+    keys: Vec<(u32, String)>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct StoredKey {
+    epoch: u32,
+    wrapped: String,
+}
+
+/// Saves every key generation, each wrapped under the master key.
+fn save_keys(
+    conn: &Connection,
+    master: &SecretKey,
+    collection: &str,
+    ring: &KeyRing,
+) -> Result<(), StoreError> {
+    let mut list = Vec::new();
+    for (epoch, k) in ring.all() {
+        list.push(StoredKey {
+            epoch,
+            wrapped: B64.encode(keys::wrap(master, &format!("collection/{collection}"), k)?),
+        });
+    }
+    meta_set(
+        conn,
+        "keys",
+        &serde_json::to_vec(&list).map_err(|_| StoreError::Damaged("keys"))?,
+    )
+}
+
+/// Loads every key generation. Replicas made before key rotation existed have a single
+/// `data_key` entry, read as epoch 0.
+fn load_keys(
+    conn: &Connection,
+    master: &SecretKey,
+    collection: &str,
+) -> Result<KeyRing, StoreError> {
+    let purpose = format!("collection/{collection}");
+    if let Some(b) = meta_get(conn, "keys")? {
+        let list: Vec<StoredKey> =
+            serde_json::from_slice(&b).map_err(|_| StoreError::Damaged("keys"))?;
+        let mut ring = KeyRing::default();
+        for k in list {
+            let raw = B64
+                .decode(&k.wrapped)
+                .map_err(|_| StoreError::Damaged("keys"))?;
+            ring.add(k.epoch, keys::unwrap(master, &purpose, &raw)?);
+        }
+        if ring.all().next().is_none() {
+            return Err(StoreError::Damaged("keys"));
+        }
+        return Ok(ring);
+    }
+    let wrapped = meta_get(conn, "data_key")?.ok_or(StoreError::Damaged("data key"))?;
+    Ok(KeyRing::new(keys::unwrap(master, &purpose, &wrapped)?))
 }
 
 impl Replica {
@@ -219,17 +280,15 @@ impl Replica {
         let identity = DeviceIdentity::generate()?;
         meta_set(&conn, "collection", collection.as_bytes())?;
         meta_set(&conn, "identity", &identity.seal(master)?)?;
-        meta_set(
-            &conn,
-            "data_key",
-            &keys::wrap(master, &format!("collection/{collection}"), &data_key)?,
-        )?;
+        let keys = KeyRing::new(data_key);
+        save_keys(&conn, master, &collection, &keys)?;
         let device = device_id(&identity.public());
         let mut r = Replica {
             conn,
             dir: dir.to_owned(),
             collection,
-            data_key,
+            keys,
+            master: master.clone(),
             clock: Clock::new(&device, None),
             identity,
             device,
@@ -251,11 +310,7 @@ impl Replica {
             master,
             &meta_get(&conn, "identity")?.ok_or(StoreError::Damaged("identity"))?,
         )?;
-        let data_key = keys::unwrap(
-            master,
-            &format!("collection/{collection}"),
-            &meta_get(&conn, "data_key")?.ok_or(StoreError::Damaged("data key"))?,
-        )?;
+        let keys = load_keys(&conn, master, &collection)?;
         let device = device_id(&identity.public());
         let last = meta_get(&conn, "clock")?
             .and_then(|b| String::from_utf8(b).ok())
@@ -264,7 +319,8 @@ impl Replica {
             conn,
             dir: dir.to_owned(),
             collection,
-            data_key,
+            keys,
+            master: master.clone(),
             clock: Clock::new(&device, last),
             identity,
             device,
@@ -329,7 +385,11 @@ impl Replica {
         self.register_device(new_device, name)?;
         let inv = Invitation {
             collection: self.collection.clone(),
-            key: B64.encode(self.data_key.as_bytes()),
+            keys: self
+                .keys
+                .all()
+                .map(|(e, k)| (e, B64.encode(k.as_bytes())))
+                .collect(),
         };
         let plain = zeroize::Zeroizing::new(
             serde_json::to_vec(&inv).map_err(|_| StoreError::Damaged("invite"))?,
@@ -362,33 +422,36 @@ impl Replica {
         let plain = zeroize::Zeroizing::new(identity.open_from("device-invite", sealed)?);
         let inv: Invitation =
             serde_json::from_slice(&plain).map_err(|_| StoreError::Damaged("invitation"))?;
-        let raw = zeroize::Zeroizing::new(
-            B64.decode(&inv.key)
-                .map_err(|_| StoreError::Damaged("invitation"))?,
-        );
-        let key: [u8; 32] = raw
-            .as_slice()
-            .try_into()
-            .map_err(|_| StoreError::Damaged("invitation"))?;
+        let mut keys = KeyRing::default();
+        for (epoch, b64) in &inv.keys {
+            let raw = zeroize::Zeroizing::new(
+                B64.decode(b64)
+                    .map_err(|_| StoreError::Damaged("invitation"))?,
+            );
+            let key: [u8; 32] = raw
+                .as_slice()
+                .try_into()
+                .map_err(|_| StoreError::Damaged("invitation"))?;
+            keys.add(*epoch, SecretKey::from_bytes(key));
+        }
+        if keys.all().next().is_none() {
+            return Err(StoreError::Damaged("invitation"));
+        }
 
         let conn = open_conn(dir)?;
         if meta_get(&conn, "collection")?.is_some() {
             return Err(StoreError::Setup("this folder already holds a closet"));
         }
-        let data_key = SecretKey::from_bytes(key);
         meta_set(&conn, "collection", inv.collection.as_bytes())?;
         meta_set(&conn, "identity", &identity.seal(master)?)?;
-        meta_set(
-            &conn,
-            "data_key",
-            &keys::wrap(master, &format!("collection/{}", inv.collection), &data_key)?,
-        )?;
+        save_keys(&conn, master, &inv.collection, &keys)?;
         let device = device_id(&identity.public());
         let r = Replica {
             conn,
             dir: dir.to_owned(),
             collection: inv.collection,
-            data_key,
+            keys,
+            master: master.clone(),
             clock: Clock::new(&device, None),
             identity,
             device,
@@ -434,8 +497,9 @@ impl Replica {
         Ok(out)
     }
 
-    /// Removes a device: its future batches are refused everywhere once this syncs. (Rotating the
-    /// collection key so it can't read new data is not implemented yet.)
+    /// Removes a device: its future batches are refused everywhere once this syncs, and the
+    /// collection key is rotated so it can't read anything written afterwards. Send the queued
+    /// key update ([`Replica::outgoing`]) along with the next batch.
     pub fn revoke_device(&mut self, id: &str) -> Result<(), StoreError> {
         if id == self.device {
             return Err(StoreError::Setup("a device can't remove itself"));
@@ -443,7 +507,7 @@ impl Replica {
         let mut fields = Map::new();
         fields.insert("revoked".into(), Value::Bool(true));
         self.put_fields("device", id, fields)?;
-        Ok(())
+        self.rotate_key()
     }
 
     // ------------------------------------------------------------------ local writes
@@ -609,12 +673,9 @@ impl Replica {
         v: &Value,
     ) -> Result<Vec<u8>, StoreError> {
         let json = serde_json::to_vec(v).map_err(|_| StoreError::Damaged("encode"))?;
-        Ok(keys::seal_record(
-            &self.data_key,
-            "field",
-            &format!("{kind}/{record}/{field}/{op}"),
-            &json,
-        )?)
+        Ok(self
+            .keys
+            .seal_record("field", &format!("{kind}/{record}/{field}/{op}"), &json)?)
     }
 
     /// Applies ops in one transaction; duplicates are skipped.
@@ -641,10 +702,7 @@ impl Replica {
                     ));
                 }
             }
-            sealed.push((
-                keys::seal_record(&self.data_key, "op", &op.id, &body)?,
-                values,
-            ));
+            sealed.push((self.keys.seal_record("op", &op.id, &body)?, values));
         }
         let clock = self.clock.last().to_string();
         let tx = self.conn.transaction()?;
@@ -692,7 +750,7 @@ impl Replica {
             [clock.as_bytes()],
         )?;
         for (kind, record) in &touched {
-            Self::materialize_in(&tx, &self.data_key, kind, record)?;
+            Self::materialize_in(&tx, &self.keys, kind, record)?;
         }
         tx.commit()?;
         Ok((applied, duplicates))
@@ -700,7 +758,7 @@ impl Replica {
 
     fn versions_in(
         conn: &Connection,
-        key: &SecretKey,
+        key: &KeyRing,
         kind: &str,
         record: &str,
     ) -> Result<BTreeMap<String, Vec<Version>>, StoreError> {
@@ -719,12 +777,8 @@ impl Replica {
         let mut out: BTreeMap<String, Vec<Version>> = BTreeMap::new();
         for row in rows {
             let (field, op, hlc, base, value) = row?;
-            let json = keys::open_record(
-                key,
-                "field",
-                &format!("{kind}/{record}/{field}/{op}"),
-                &value,
-            )?;
+            let json =
+                key.open_record("field", &format!("{kind}/{record}/{field}/{op}"), &value)?;
             out.entry(field).or_default().push(Version {
                 hlc: hlc.parse().map_err(|_| StoreError::Damaged("timestamp"))?,
                 base: base
@@ -768,7 +822,7 @@ impl Replica {
 
     fn materialize_in(
         conn: &Connection,
-        key: &SecretKey,
+        key: &KeyRing,
         kind: &str,
         record: &str,
     ) -> Result<(), StoreError> {
@@ -780,7 +834,7 @@ impl Replica {
         }
         let json =
             serde_json::to_vec(&Value::Object(obj)).map_err(|_| StoreError::Damaged("encode"))?;
-        let sealed = keys::seal_record(key, kind, record, &json)?;
+        let sealed = key.seal_record(kind, record, &json)?;
         conn.execute(
             "INSERT INTO records(kind,id,deleted,data) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET deleted=excluded.deleted, data=excluded.data",
             params![kind, record, deleted, sealed],
@@ -793,7 +847,7 @@ impl Replica {
         kind: &str,
         id: &str,
     ) -> Result<BTreeMap<String, (Value, Hlc)>, StoreError> {
-        Ok(Self::versions_in(&self.conn, &self.data_key, kind, id)?
+        Ok(Self::versions_in(&self.conn, &self.keys, kind, id)?
             .into_iter()
             .map(|(f, mut v)| {
                 let w = v.swap_remove(0);
@@ -824,7 +878,7 @@ impl Replica {
         let mut out = Vec::new();
         for row in rows {
             let (id, deleted, data) = row?;
-            let json = keys::open_record(&self.data_key, kind, &id, &data)?;
+            let json = self.keys.open_record(kind, &id, &data)?;
             let Value::Object(obj) =
                 serde_json::from_slice(&json).map_err(|_| StoreError::Damaged("record"))?
             else {
@@ -909,7 +963,7 @@ impl Replica {
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
         for (kind, record) in records {
-            let versions = Self::versions_in(&self.conn, &self.data_key, &kind, &record)?;
+            let versions = Self::versions_in(&self.conn, &self.keys, &kind, &record)?;
             let life = Self::lifecycle_in(&self.conn, &kind, &record)?;
             if Self::deleted_from(&life) {
                 let deleted_at = life.0.clone().expect("deleted implies a delete");
@@ -960,7 +1014,7 @@ impl Replica {
         let mut out = Vec::new();
         for row in rows {
             let (id, body) = row?;
-            let json = keys::open_record(&self.data_key, "op", &id, &body)?;
+            let json = self.keys.open_record("op", &id, &body)?;
             out.push(serde_json::from_slice(&json).map_err(|_| StoreError::Damaged("op"))?);
         }
         Ok(out)
@@ -976,7 +1030,7 @@ impl Replica {
         let mut out = Vec::new();
         for row in rows {
             let (id, body) = row?;
-            let json = keys::open_record(&self.data_key, "op", &id, &body)?;
+            let json = self.keys.open_record("op", &id, &body)?;
             out.push(serde_json::from_slice(&json).map_err(|_| StoreError::Damaged("op"))?);
         }
         Ok(out)
@@ -995,7 +1049,7 @@ impl Replica {
     pub fn seal_batch(&self, ops: &[Op]) -> Result<Vec<u8>, StoreError> {
         Ok(batch::seal(
             &self.collection,
-            &self.data_key,
+            self.keys.current(),
             &self.identity,
             ops,
         )?)
@@ -1059,7 +1113,14 @@ impl Replica {
             self.hold("unknown-device", sender, bytes)?;
             return Err(StoreError::UnknownDevice(sender.into()));
         };
-        let ops = batch::open(&self.collection, &self.data_key, &public, bytes)?;
+        let ops = match batch::open_with(&self.collection, &self.keys, &public, bytes) {
+            Err(BatchError::Crypto(CryptoError::WrongKey)) => {
+                // Sealed with a key generation this device hasn't received yet.
+                self.hold("unknown-key", sender, bytes)?;
+                return Err(StoreError::Crypto(CryptoError::WrongKey));
+            }
+            other => other?,
+        };
         let now = self.now();
         let mut ready = Vec::new();
         let mut report = ReceiveReport::default();
@@ -1092,7 +1153,7 @@ impl Replica {
         Ok([
             id.as_bytes(),
             b"|",
-            &keys::seal_record(&self.data_key, "held", &id, &json)?,
+            &self.keys.seal_record("held", &id, &json)?,
         ]
         .concat())
     }
@@ -1137,11 +1198,15 @@ impl Replica {
                         progressed = true;
                     }
                 } else if self.device_public(&sender)?.is_some() {
+                    if reason == "unknown-key" && !self.can_open_batch(&body) {
+                        continue; // its key hasn't arrived yet
+                    }
                     self.conn
                         .execute("DELETE FROM quarantine WHERE id=?", [&qid])?;
                     match self.receive_inner(&sender, &body, None) {
                         Ok(r) => total += r.applied,
-                        Err(StoreError::UnknownDevice(_)) => {}
+                        Err(StoreError::UnknownDevice(_))
+                        | Err(StoreError::Crypto(CryptoError::WrongKey)) => {}
                         Err(e) => return Err(e),
                     }
                     progressed = true;
@@ -1153,6 +1218,15 @@ impl Replica {
         }
     }
 
+    /// Whether this device has the key a held batch was sealed with.
+    fn can_open_batch(&self, bytes: &[u8]) -> bool {
+        if bytes.len() < 6 {
+            return false;
+        }
+        let n = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+        bytes.len() > 6 + n && self.keys.for_envelope(&bytes[6 + n..]).is_ok()
+    }
+
     /// `Ok(None)` while the ops are still too far in the future.
     fn retry_skewed(&mut self, body: &[u8]) -> Result<Option<usize>, StoreError> {
         let sep = body
@@ -1160,7 +1234,7 @@ impl Replica {
             .position(|b| *b == b'|')
             .ok_or(StoreError::Damaged("held ops"))?;
         let id = std::str::from_utf8(&body[..sep]).map_err(|_| StoreError::Damaged("held ops"))?;
-        let json = keys::open_record(&self.data_key, "held", id, &body[sep + 1..])?;
+        let json = self.keys.open_record("held", id, &body[sep + 1..])?;
         let ops: Vec<Op> =
             serde_json::from_slice(&json).map_err(|_| StoreError::Damaged("held ops"))?;
         let now = self.now();
@@ -1196,7 +1270,7 @@ impl Replica {
             ));
         }
         let id = crate::domain::new_id();
-        let sealed = keys::seal_photo(&self.data_key, &id, bytes)?;
+        let sealed = self.keys.seal_photo(&id, bytes)?;
         write_atomic(&self.photo_path(&id), &sealed)?;
         self.conn.execute(
             "INSERT INTO photos(id,item_id,variant,sha256,bytes) VALUES(?,?,?,?,?)",
@@ -1220,7 +1294,7 @@ impl Replica {
         bytes: &[u8],
     ) -> Result<(), StoreError> {
         uuid::Uuid::parse_str(id).map_err(|_| StoreError::Setup("photo IDs are UUIDs"))?;
-        let sealed = keys::seal_photo(&self.data_key, id, bytes)?;
+        let sealed = self.keys.seal_photo(id, bytes)?;
         write_atomic(&self.photo_path(id), &sealed)?;
         self.conn.execute(
             "INSERT OR REPLACE INTO photos(id,item_id,variant,sha256,bytes) VALUES(?,?,?,?,?)",
@@ -1242,7 +1316,9 @@ impl Replica {
             .query_row("SELECT sha256 FROM photos WHERE id=?", [id], |r| r.get(0))
             .optional()?
             .ok_or(StoreError::NotFound)?;
-        let bytes = keys::open_photo(&self.data_key, id, &std::fs::read(self.photo_path(id))?)?;
+        let bytes = self
+            .keys
+            .open_photo(id, &std::fs::read(self.photo_path(id))?)?;
         if hex::encode(sha2_digest(&bytes)) != want {
             return Err(StoreError::Damaged("photo checksum"));
         }
