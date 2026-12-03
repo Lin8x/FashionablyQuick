@@ -22,7 +22,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY server ./server
 COPY i18n ./i18n
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --locked -p fq-wasm --profile wasm --target wasm32-unknown-unknown \
  && wasm-bindgen --target web --out-dir /pkg --out-name fq target/wasm32-unknown-unknown/wasm/fq_wasm.wasm
 
@@ -57,7 +57,7 @@ ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
     CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --locked --release -p fq-server --target "$(cat /target)" \
  && cp "target/$(cat /target)/release/fashionablyquick-server" /fashionablyquick-server \
  && mkdir /empty-data
