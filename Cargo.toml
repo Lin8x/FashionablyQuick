@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/fq-core", "crates/fq-i18n"]
+members = ["crates/fq-core", "crates/fq-i18n", "server"]
 
 [workspace.package]
 # The one place the app version is set. scripts/version.sh reads it; scripts/release.sh bumps it.

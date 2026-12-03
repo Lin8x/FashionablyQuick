@@ -348,6 +348,17 @@ impl Replica {
         self.identity.public()
     }
 
+    /// Signs a relay server's sign-in challenge (see [`crate::sync::relay`]).
+    pub fn sign_relay_auth(&self, nonce: &str) -> Result<Vec<u8>, StoreError> {
+        Ok(self
+            .identity
+            .sign(
+                crate::sync::relay::AUTH_CONTEXT,
+                &crate::sync::relay::auth_message(nonce),
+            )?
+            .to_bytes())
+    }
+
     /// The directory holding this replica.
     pub fn dir(&self) -> &Path {
         &self.dir

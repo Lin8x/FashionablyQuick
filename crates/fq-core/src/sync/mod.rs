@@ -19,6 +19,7 @@
 
 pub mod batch;
 pub mod hlc;
+pub mod relay;
 
 pub use hlc::{Clock, ClockSkew, Hlc};
 use serde::{Deserialize, Serialize};

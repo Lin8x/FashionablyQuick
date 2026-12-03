@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: FashionablyQuick sync relay
+  version: 0.2.0
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  description: |
+    The relay stores only what devices encrypted (sync batches, key updates, photos, friend-share
+    packages) and never holds a key that could open them. Byte formats are in docs/encryption.md.
+
+    **Authentication.** A device gets a one-time challenge, signs
+    `fashionablyquick relay auth v1|<nonce>` with its hybrid signature (context `relay-auth`),
+    and exchanges it for a bearer token valid for 24 hours. A closet's first device registers
+    with an invite code from the server operator; later devices are added by a device already in
+    the closet.
+
+    **Errors** are JSON: `{"error": {"code": "...", "message": "..."}}`. Requests are rate limited
+    per client (HTTP 429).
+servers:
+  - url: /
+security:
+  - device: []
+components:
+  securitySchemes:
+    device:
+      type: http
+      scheme: bearer
+      description: Token from /v1/register or /v1/auth/token.
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+    Token:
+      type: object
+      required: [token, expires, device, collection]
+      properties:
+        token: { type: string }
+        expires: { type: integer, description: Unix milliseconds }
+        device: { type: string, description: 16 hex digits }
+        collection: { type: string, format: uuid }
+    Message:
+      type: object
+      required: [seq, sender, kind, body, created]
+      properties:
+        seq: { type: integer }
+        sender: { type: string }
+        kind: { type: string, enum: [batch, keys, share-key, share-revoke] }
+        body: { type: string, contentEncoding: base64 }
+        created: { type: integer }
+  parameters:
+    Kind:
+      name: X-FQ-Kind
+      in: header
+      required: true
+      schema: { type: string }
+    Uuid:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+paths:
+  /v1/info:
+    get:
+      summary: Public facts about this server
+      security: []
+      responses:
+        "200":
+          description: Server info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  registration: { type: string, enum: [invite] }
+                  maxUpload: { type: integer }
+                  legacyImport: { type: boolean, description: A 0.1.0 volume can be migrated at /migrate }
+  /v1/auth/challenge:
+    post:
+      summary: Get a one-time challenge (valid 5 minutes)
+      security: []
+      responses:
+        "200":
+          description: Challenge
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nonce: { type: string }
+                  expires: { type: integer }
+  /v1/auth/token:
+    post:
+      summary: Sign in a registered device
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device, nonce, signature]
+              properties:
+                device: { type: string }
+                nonce: { type: string }
+                signature: { type: string, contentEncoding: base64 }
+      responses:
+        "200": { description: Token, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/register:
+    post:
+      summary: Register a new closet with an invite code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invite, collection, public, nonce, signature]
+              properties:
+                invite: { type: string }
+                collection: { type: string, format: uuid }
+                public: { type: string, contentEncoding: base64, description: Public identity (docs/encryption.md) }
+                nonce: { type: string }
+                signature: { type: string, contentEncoding: base64 }
+      responses:
+        "200": { description: Token, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/devices:
+    get:
+      summary: The caller's closet's devices
+      responses:
+        "200": { description: Devices }
+    post:
+      summary: Add a device to the caller's closet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [public]
+              properties:
+                public: { type: string, contentEncoding: base64 }
+      responses:
+        "200": { description: Added }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/devices/{id}:
+    delete:
+      summary: Remove a device of the caller's closet
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/messages:
+    get:
+      summary: Messages after a sequence number, oldest first
+      parameters:
+        - { name: after, in: query, schema: { type: integer, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 500 } }
+      responses:
+        "200":
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
+                  more: { type: boolean }
+    post:
+      summary: Store a sync batch or key update for the closet's other devices
+      parameters:
+        - { $ref: "#/components/parameters/Kind" }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "200": { description: Stored, content: { application/json: { schema: { type: object, properties: { seq: { type: integer } } } } } }
+        "507": { $ref: "#/components/responses/Error" }
+  /v1/blobs/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Uuid" }
+    get:
+      summary: An encrypted photo
+      responses:
+        "200": { description: Bytes, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Store an encrypted photo
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "204": { description: Stored }
+        "507": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete an encrypted photo
+      responses:
+        "204": { description: Deleted }
+  /v1/mailbox:
+    get:
+      summary: Messages waiting for the caller's device
+      responses:
+        "200": { description: Messages, content: { application/json: { schema: { type: object, properties: { messages: { type: array, items: { $ref: "#/components/schemas/Message" } } } } } } }
+  /v1/mailbox/{id}:
+    post:
+      summary: Leave a share invitation or revocation for device {id}
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/Kind" }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "204": { description: Delivered }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete waiting message {id} from the caller's mailbox
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+  /v1/shares/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Uuid" }
+    get:
+      summary: Latest package of a share (reader devices and the owner's closet)
+      responses:
+        "200": { description: Package, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Publish a share's latest package (owner's closet)
+      parameters:
+        - { name: X-FQ-Readers, in: header, required: true, schema: { type: string }, description: Comma-separated reader device IDs }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "204": { description: Stored }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove a revoked share's package (owner's closet)
+      responses:
+        "204": { description: Deleted }
+  /v1/usage:
+    get:
+      summary: The closet's storage on this server
+      responses:
+        "200": { description: Usage, content: { application/json: { schema: { type: object, properties: { used: { type: integer }, quota: { type: integer } } } } } }
+  /healthz:
+    get:
+      summary: The process is running
+      security: []
+      responses:
+        "200": { description: ok }
+  /readyz:
+    get:
+      summary: The database answers
+      security: []
+      responses:
+        "200": { description: ready }
+  /metrics:
+    get:
+      summary: Prometheus counters (only with METRICS=on)
+      security: []
+      responses:
+        "200": { description: Text exposition format }
+        "404": { description: Metrics are off }
+  /migrate:
+    get:
+      summary: Form for 0.1.0 accounts to download their closet (HTML)
+      security: []
+      responses:
+        "200": { description: HTML form }
+        "404": { description: No 0.1.0 volume }
+    post:
+      summary: Download a 0.1.0 account's closet as an encrypted FQB1 backup
+      security: []
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password, passphrase, repeat]
+              properties:
+                username: { type: string }
+                password: { type: string }
+                code: { type: string }
+                passphrase: { type: string, minLength: 12 }
+                repeat: { type: string }
+      responses:
+        "200": { description: Encrypted backup file, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "400": { description: Passphrases differ or are too weak }
+        "401": { description: Wrong credentials }
+  /admin:
+    get:
+      summary: Server operator page (HTML; invites, quotas, devices)
+      security: []
+      responses:
+        "200": { description: HTML }
+        "303": { description: Sign in first }
