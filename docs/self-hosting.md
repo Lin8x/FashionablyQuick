@@ -92,6 +92,8 @@ to that user.
 | `DEFAULT_QUOTA_MB` | `2048` | Storage per closet unless its invite says otherwise |
 | `MAX_UPLOAD_MB` | `32` | Largest single upload |
 | `METRICS` | `off` | `on` serves Prometheus counters at `/metrics` (counts only) |
+| `SELF_UPDATE` | `off` | `on` adds Update now to the operator page (needs the Docker socket; see [Updating](#updating-from-the-operator-page-opt-in)) |
+| `DOCKER_SOCKET` | `/var/run/docker.sock` | Where the Docker socket is mounted |
 | `PUSH` | `on` | `off` stops notifications: no Web Push wake-ups are sent |
 | `PUSH_HOSTS` | | Extra push hosts allowed besides the browsers' own services, comma-separated (a leading dot allows subdomains), e.g. a self-hosted ntfy for UnifiedPush |
 | `WEB_DIR` | `/app/web` | The built web app (set in the image) |
@@ -149,8 +151,32 @@ docker compose pull && docker compose up -d
 (With the server file: add `--env-file deploy/server.env -f deploy/compose.server.yaml`.) The
 database is migrated automatically; a newer database is never opened by an older server. Browsers
 pick up the new web app on their next visit and offer **Update ready** without interrupting
-anyone. There is no automatic self-update: an "Update now" button that recreates the container
-through the Docker socket isn't implemented yet, so updates are always your command.
+anyone. The operator page shows these commands to copy.
+
+### Updating from the operator page (opt-in)
+
+With [deploy/compose.self-update.yaml](../deploy/compose.self-update.yaml) on top of your compose
+file, the operator page gets **Check for updates** and **Update now**:
+
+```sh
+DOCKER_GID=$(stat -c %g /var/run/docker.sock) \
+  docker compose -f compose.yaml -f deploy/compose.self-update.yaml up -d
+```
+
+It sets `SELF_UPDATE=on` and mounts the Docker socket. **That gives the container control of
+Docker on the host** (as much as root), which is why it's off by default. Update now:
+
+1. pulls the image the container runs (for example `ghcr.io/lin8x/fashionablyquick:latest`);
+2. if it changed, copies the relay database to `relay.sqlite.pre-update` and pauses sync writes
+   (apps retry a minute later);
+3. starts a short-lived helper from the new image, with no network, which renames the running
+   container to `<name>-previous`, creates `<name>` with the same settings on the new image and
+   waits up to two minutes for its health check;
+4. removes the previous container, or, if the new one isn't healthy, removes the new one, puts the
+   database copy back and starts the previous container again.
+
+The outcome shows on the operator page. A container started with `--rm` can't be updated this way
+(there'd be nothing to roll back to). Docker only; other installs use their own update command.
 
 ## Backing up the server
 

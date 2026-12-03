@@ -10,10 +10,12 @@ pub mod api;
 pub mod auth;
 pub mod config;
 pub mod db;
+pub mod docker;
 pub mod error;
 pub mod migrate;
 pub mod push;
 pub mod ratelimit;
+pub mod selfupdate;
 
 use axum::Router;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
@@ -51,6 +53,8 @@ pub struct AppState {
     pub metrics: Metrics,
     /// Outgoing HTTPS (Web Push). Follows no redirects.
     pub http: reqwest::Client,
+    /// A self-update is in progress: writes are refused so a rollback loses nothing.
+    pub updating: std::sync::atomic::AtomicBool,
 }
 
 impl AppState {
@@ -67,6 +71,7 @@ impl AppState {
             db,
             limiter: Default::default(),
             metrics: Default::default(),
+            updating: Default::default(),
             http: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(std::time::Duration::from_secs(10))
@@ -131,6 +136,25 @@ async fn guard(State(s): State<Arc<AppState>>, req: Request, next: Next) -> Resp
             "Too many requests. Wait a minute and try again.",
         )
         .into_response();
+    }
+    // During a self-update nothing new is stored, so a rollback loses nothing.
+    if s.updating.load(Ordering::SeqCst)
+        && req.method() != axum::http::Method::GET
+        && path.starts_with("/v1/")
+        && path != "/v1/auth/challenge"
+        && path != "/v1/auth/token"
+    {
+        let mut r = ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "UPDATING",
+            "The server is updating. Try again in a minute.",
+        )
+        .into_response();
+        r.headers_mut().insert(
+            header::RETRY_AFTER,
+            axum::http::HeaderValue::from_static("60"),
+        );
+        return r;
     }
     let mut res = next.run(req).await;
     let h = res.headers_mut();
@@ -208,6 +232,8 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/collections/{id}/quota", post(admin::set_quota))
         .route("/collections/{id}/delete", post(admin::delete_collection))
         .route("/devices/{id}/revoke", post(admin::revoke_device))
+        .route("/update/check", post(admin::check_update))
+        .route("/update", post(admin::update_now))
         .route("/totp", get(admin::totp_page).post(admin::totp_enroll))
         .route(
             "/password",

@@ -50,6 +50,10 @@ pub struct Config {
     pub push_hosts: Vec<String>,
     /// Allow plain-HTTP push endpoints (tests only; not settable from the environment).
     pub push_allow_http: bool,
+    /// Let the operator update the container from the operator page (needs the Docker socket).
+    pub self_update: bool,
+    /// Where the Docker socket is mounted.
+    pub docker_socket: PathBuf,
 }
 
 /// A setting that can't be used.
@@ -153,6 +157,10 @@ impl Config {
                 })
                 .unwrap_or_default(),
             push_allow_http: false,
+            self_update: matches!(get("SELF_UPDATE").as_deref(), Some("on" | "true" | "1")),
+            docker_socket: get("DOCKER_SOCKET")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/var/run/docker.sock")),
         })
     }
 

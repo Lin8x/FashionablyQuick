@@ -3,6 +3,8 @@
 //! ```text
 //! fashionablyquick-server              run the server (settings from environment variables)
 //! fashionablyquick-server healthcheck  exit 0 if the local server answers /healthz (for Docker)
+//! fashionablyquick-server self-update-helper <container>
+//!                                      replace <container> with one on this image (see selfupdate.rs)
 //! fashionablyquick-server --version
 //! ```
 
@@ -32,6 +34,31 @@ fn healthcheck() -> i32 {
 async fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("healthcheck") => std::process::exit(healthcheck()),
+        Some("self-update-helper") => {
+            let Some(id) = std::env::args().nth(2) else {
+                eprintln!("usage: fashionablyquick-server self-update-helper <container>");
+                std::process::exit(2);
+            };
+            let socket =
+                std::env::var("DOCKER_SOCKET").unwrap_or_else(|_| "/var/run/docker.sock".into());
+            let data = std::env::var("DATA_DIR").unwrap_or_else(|_| "/data".into());
+            let d = fq_server::docker::Docker::new(socket);
+            match fq_server::selfupdate::run_helper(
+                &d,
+                &id,
+                std::path::Path::new(&data),
+                Duration::from_secs(120),
+            )
+            .await
+            {
+                Ok(()) => println!("updated"),
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            }
+            return;
+        }
         Some("--version" | "-V") => {
             println!("fashionablyquick-server {}", fq_core::VERSION);
             return;

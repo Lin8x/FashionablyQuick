@@ -1354,3 +1354,70 @@ fn every_route_is_documented() {
     }
     assert!(missing.is_empty(), "undocumented routes: {missing:?}");
 }
+
+#[tokio::test]
+async fn self_update_is_opt_in_and_freezes_writes_while_running() {
+    let s = Server::new();
+    let (cookie, csrf) = operator_login(&s, "operator password here", "")
+        .await
+        .unwrap();
+    let req = Request::get("/admin")
+        .header("cookie", &cookie)
+        .body(Body::empty())
+        .unwrap();
+    let html = String::from_utf8(s.call(req).await.2).unwrap();
+    assert!(
+        html.contains("docker compose pull\ndocker compose up -d"),
+        "copyable commands"
+    );
+    assert!(html.contains("SELF_UPDATE=on") && !html.contains("Update now"));
+    let (_, body) = operator_post(&s, &cookie, "/admin/update", &[("csrf", &csrf)]).await;
+    assert!(body.contains("Self-update is off"));
+
+    // While an update runs, the relay refuses writes (and says when to retry) but still reads.
+    let (mut a, _da) = closet();
+    let ta = token(&s.register(&a, &s.invite(50 << 20)).await.1);
+    s.state
+        .updating
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut item = Item::new("Coat");
+    a.put_item(&mut item).unwrap();
+    let batch = a.seal_batch(&a.local_ops().unwrap()).unwrap();
+    let req = Request::post("/v1/messages")
+        .header("authorization", format!("Bearer {ta}"))
+        .header("x-fq-kind", "batch")
+        .body(Body::from(batch))
+        .unwrap();
+    let (st, h, _) = s.call(req).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(h.get("retry-after").unwrap(), "60");
+    let (st, _) = s
+        .json(
+            Method::GET,
+            "/v1/messages?after=0",
+            Some(&ta),
+            serde_json::Value::Null,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn self_update_without_a_socket_says_so() {
+    let s = Server::with(&[
+        ("SELF_UPDATE", "on"),
+        ("DOCKER_SOCKET", "/nonexistent/docker.sock"),
+    ]);
+    let (cookie, _) = operator_login(&s, "operator password here", "")
+        .await
+        .unwrap();
+    let req = Request::get("/admin")
+        .header("cookie", cookie)
+        .body(Body::empty())
+        .unwrap();
+    let html = String::from_utf8(s.call(req).await.2).unwrap();
+    assert!(
+        html.contains("isn&#39;t mounted") || html.contains("isn't mounted"),
+        "{html}"
+    );
+}

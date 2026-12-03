@@ -114,7 +114,7 @@ fn page(title: &str, body: &str) -> Html<String> {
 :root{{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}}body{{max-width:960px;margin:0 auto;padding:1.5rem;line-height:1.5}}
 table{{border-collapse:collapse;width:100%;margin:.5rem 0 1.5rem}}th,td{{text-align:left;padding:.4rem .5rem;border-bottom:1px solid #8884}}
 form.inline{{display:inline}}input,button{{font:inherit;padding:.35rem .6rem;min-height:2.25rem}}button{{cursor:pointer}}
-.note{{padding:.75rem 1rem;border-left:4px solid #8888;background:#8881;margin:1rem 0}}code{{font-size:1.05em}}label{{display:block;margin:.5rem 0}}
+pre.copy{{user-select:all;padding:.75rem 1rem;background:#8881;overflow:auto}}.muted{{opacity:.8}}.note{{padding:.75rem 1rem;border-left:4px solid #8888;background:#8881;margin:1rem 0}}code{{font-size:1.05em}}label{{display:block;margin:.5rem 0}}
 :focus-visible{{outline:3px solid #4c8dff;outline-offset:2px}}</style></head><body><main><h1>{t}</h1>{body}</main></body></html>"#,
         t = esc(title)
     ))
@@ -289,10 +289,13 @@ pub async fn dashboard(State(s): State<Arc<AppState>>, headers: HeaderMap) -> Re
         ));
     }
     body.push_str(&format!(
-        r#"</table><h2>Server</h2><p>Version {v}. To update a Docker install, run <code>docker compose pull &amp;&amp; docker compose up -d</code> where its compose file is.</p>
-<p><a href="/admin/totp">Authenticator</a> · <a href="/admin/password">Change password</a></p>
-<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{csrf}"><button>Sign out</button></form>"#,
-        v = esc(fq_core::VERSION)
+        "</table><h2>Server</h2><p>Version {}.</p>",
+        esc(fq_core::VERSION)
+    ));
+    body.push_str(&update_section(&s, &csrf));
+    body.push_str(&format!(
+        r#"<p><a href="/admin/totp">Authenticator</a> · <a href="/admin/password">Change password</a></p>
+<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{csrf}"><button>Sign out</button></form>"#
     ));
     page("Server operator", &body).into_response()
 }
@@ -768,6 +771,90 @@ pub async fn change_password(
         Ok(true) => Redirect::to("/admin/login").into_response(),
         Ok(false) => (StatusCode::UNAUTHORIZED, page("Change password", r#"<p class="note">The current password is wrong. <a href="/admin/password">Try again</a>.</p>"#)).into_response(),
         Err(e) => e.into_response(),
+    }
+}
+
+/// The operator page's update controls: the copyable commands always, and with
+/// `SELF_UPDATE=on` plus the Docker socket, Check for updates and Update now.
+fn update_section(s: &AppState, csrf: &str) -> String {
+    let mut out = String::from(
+        r#"<h3>Updating</h3><p>Where the compose file is, run (click to select):</p>
+<pre class="copy" tabindex="0" aria-label="Update commands">docker compose pull
+docker compose up -d</pre>"#,
+    );
+    if let Some(st) = crate::selfupdate::read_status(&s.cfg.data_dir) {
+        out.push_str(&format!(
+            r#"<p class="note" role="status">Last update ({}): {}</p>"#,
+            date(st["at"].as_i64().unwrap_or(0)),
+            esc(st["message"].as_str().unwrap_or(""))
+        ));
+    }
+    let socket = std::path::Path::new(&s.cfg.docker_socket).exists();
+    if s.cfg.self_update && socket {
+        out.push_str(&format!(
+            r#"<p>Or update from here: the server pulls its image, keeps a copy of its database, and replaces its container. If the new version doesn't start, the previous one comes back.</p>
+<form class="inline" method="post" action="/admin/update/check"><input type="hidden" name="csrf" value="{csrf}"><button>Check for updates</button></form>
+<form class="inline" method="post" action="/admin/update" onsubmit="return confirm('Update the server now? Sync pauses for about a minute.')"><input type="hidden" name="csrf" value="{csrf}"><button>Update now</button></form>"#
+        ));
+    } else if s.cfg.self_update {
+        out.push_str(&format!(
+            "<p class=\"note\">Self-update is on, but the Docker socket isn't mounted at <code>{}</code>.</p>",
+            esc(&s.cfg.docker_socket.display().to_string())
+        ));
+    } else {
+        out.push_str(r#"<p class="muted">To update from this page, set <code>SELF_UPDATE=on</code> and mount the Docker socket (see the self-hosting guide). That gives this server control of Docker on its host, so it's off unless you choose it.</p>"#);
+    }
+    out
+}
+
+fn update_result(title: &str, msg: &str) -> Response {
+    page(
+        title,
+        &format!(
+            r#"<p role="status">{}</p><p><a href="/admin">Back to the operator page</a></p>"#,
+            esc(msg)
+        ),
+    )
+    .into_response()
+}
+
+/// `POST /admin/update/check`
+pub async fn check_update(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Form(f): Form<CsrfForm>,
+) -> Response {
+    if let Err(r) = authorize(&s, &headers, &f.csrf).await {
+        return r;
+    }
+    use crate::selfupdate::Outcome;
+    match crate::selfupdate::check(&s).await {
+        Ok(Outcome::Available) => update_result(
+            "Update available",
+            "A newer image is available. Choose Update now on the operator page.",
+        ),
+        Ok(_) => update_result("Up to date", "This server runs the newest image."),
+        Err(e) => update_result("Couldn't check", &e.to_string()),
+    }
+}
+
+/// `POST /admin/update`
+pub async fn update_now(
+    State(s): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Form(f): Form<CsrfForm>,
+) -> Response {
+    if let Err(r) = authorize(&s, &headers, &f.csrf).await {
+        return r;
+    }
+    use crate::selfupdate::Outcome;
+    match crate::selfupdate::update_now(&s).await {
+        Ok(Outcome::Started) => update_result(
+            "Updating",
+            "Installing the new version. Reload this page in about a minute; if the new version doesn't start, the previous one comes back.",
+        ),
+        Ok(_) => update_result("Up to date", "This server already runs the newest image."),
+        Err(e) => update_result("Couldn't update", &e.to_string()),
     }
 }
 

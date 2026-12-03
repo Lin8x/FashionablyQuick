@@ -1,0 +1,22 @@
+# Opt-in: let the operator page update this server (Update now), through the Docker socket.
+#
+# The Docker socket gives whoever controls this container control of Docker on the host, so this
+# is off unless you add this file. Without it, update with:
+#   docker compose pull && docker compose up -d
+#
+# Use it on top of compose.yaml or deploy/compose.server.yaml, with the group that owns the socket:
+#   DOCKER_GID=$(stat -c %g /var/run/docker.sock) \
+#     docker compose -f compose.yaml -f deploy/compose.self-update.yaml up -d
+#
+# Update now pulls the image, keeps a copy of the relay database (relay.sqlite.pre-update), and
+# replaces the container with the same settings. If the new one isn't healthy within two minutes,
+# the previous container and database come back. Compose may recreate the container once on your
+# next `docker compose up -d`; that's harmless.
+services:
+  app:
+    environment:
+      SELF_UPDATE: "on"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - ${DOCKER_GID:?Set DOCKER_GID to the group that owns /var/run/docker.sock, for example $(stat -c %g /var/run/docker.sock)}

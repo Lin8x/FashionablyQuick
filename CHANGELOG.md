@@ -28,6 +28,9 @@ All notable changes to FashionablyQuick are documented here. The format follows
 - Friend-share screens in the web app, with every web string in the translation catalogs.
 - Notifications in the web app: the relay wakes a device with an empty, VAPID-signed Web Push
   message when something arrives for it.
+- Opt-in self-update for Docker installs: Update now on the operator page pulls the image and
+  replaces the container through the Docker socket, rolling back the container and database if
+  the new version isn't healthy. The update commands are always shown to copy.
 - A distroless multi-arch Docker image with Compose, Portainer, proxy and NAS files, and a signed
   image publishing workflow.
 
