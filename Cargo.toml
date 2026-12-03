@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["crates/fq-core", "crates/fq-i18n"]
+
+[workspace.package]
+# The one place the app version is set. scripts/version.sh reads it; scripts/release.sh bumps it.
+version = "0.2.0-dev"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/Lin8x/FashionablyQuick"
+authors = ["Lin8x <lin8x.github@gmail.com>"]
+
+[workspace.dependencies]
+fluent-bundle = "0.16"
+unic-langid = "0.9"
+fluent-syntax = "0.12"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
