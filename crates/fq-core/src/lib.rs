@@ -6,6 +6,9 @@
 pub mod crypto;
 pub mod domain;
 pub mod keystore;
+#[cfg(feature = "sqlite")]
+pub mod store;
+pub mod sync;
 
 /// Reverse-DNS application ID used by every platform build.
 pub const APP_ID: &str = "io.github.lin8x.fashionablyquick";
