@@ -19,6 +19,11 @@ The unreleased 0.1.0 server app is kept for reference on the
 It gets no fixes. Its data can be moved into the new app with the one-time migration that ships
 with 0.2.0.
 
+## Encryption
+
+How the rebuilt app encrypts closets, keys, sync batches and backups, with exact byte formats and
+the known gaps: [docs/encryption.md](docs/encryption.md). It has not been independently audited.
+
 ## Design goals
 
 These describe what the rebuild is built to do. Each one will be listed as done here only when it
