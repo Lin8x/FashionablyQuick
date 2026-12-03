@@ -39,3 +39,6 @@ __pycache__/
 .venv/
 deploy/server.env
 *.env.local
+
+# Real 0.1.0 data made by tests/legacy/make-import-fixtures.mjs for the importer tests
+!crates/fq-core/tests/fixtures/legacy-volume/closet.sqlite

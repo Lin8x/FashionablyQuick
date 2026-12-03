@@ -6,6 +6,7 @@
 pub mod backup;
 pub mod crypto;
 pub mod domain;
+pub mod import;
 pub mod keystore;
 #[cfg(feature = "sqlite")]
 pub mod store;

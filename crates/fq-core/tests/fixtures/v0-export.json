@@ -1,0 +1,232 @@
+{
+ "format": "fashionablyquick-portable",
+ "version": 0,
+ "createdAt": "2026-12-03T19:18:20.902Z",
+ "records": {
+  "item": [
+   {
+    "name": "Green scarf",
+    "categoryId": "accessories",
+    "brand": "",
+    "size": "",
+    "fabric": "",
+    "color": "#2e7d32",
+    "secondaryColor": "",
+    "tags": [],
+    "styles": [
+     "Bohemian"
+    ],
+    "occasion": "",
+    "status": "active",
+    "notes": "",
+    "favorite": false,
+    "shade": "",
+    "finish": "",
+    "openedOn": "",
+    "expiresOn": "",
+    "avoid": false,
+    "removeBackground": true,
+    "garmentMeasurements": "",
+    "photos": [],
+    "ownerId": "95d96a45-e678-4ccb-85b7-d67e788e5fa4",
+    "id": "b4673909-200a-4344-bc60-9a475cc3be67",
+    "updatedAt": "2026-12-03T19:18:20.901Z",
+    "createdAt": "2026-12-03T19:18:20.901Z",
+    "revision": 1,
+    "ownerName": "friend",
+    "readOnly": false
+   },
+   {
+    "name": "Red lipstick",
+    "categoryId": "lips",
+    "brand": "",
+    "size": "",
+    "fabric": "",
+    "color": "#b0102a",
+    "secondaryColor": "",
+    "tags": [],
+    "styles": [],
+    "occasion": "",
+    "status": "active",
+    "notes": "",
+    "favorite": false,
+    "shade": "Ruby 04",
+    "finish": "satin",
+    "openedOn": "",
+    "expiresOn": "2027-06-30",
+    "avoid": false,
+    "removeBackground": true,
+    "garmentMeasurements": "",
+    "photos": [],
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "59e37aed-b848-476b-b927-49c93d7c1cae",
+    "updatedAt": "2026-12-03T19:18:20.839Z",
+    "createdAt": "2026-12-03T19:18:20.839Z",
+    "revision": 1,
+    "ownerName": "tester",
+    "readOnly": false
+   },
+   {
+    "name": "White sneakers",
+    "categoryId": "footwear",
+    "brand": "",
+    "size": "",
+    "fabric": "",
+    "color": "#ffffff",
+    "secondaryColor": "",
+    "tags": [],
+    "styles": [],
+    "occasion": "",
+    "status": "laundry",
+    "notes": "",
+    "favorite": false,
+    "shade": "",
+    "finish": "",
+    "openedOn": "",
+    "expiresOn": "",
+    "avoid": false,
+    "removeBackground": true,
+    "garmentMeasurements": "",
+    "photos": [],
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "a03c9b53-af37-4e64-bee0-273295c08a3a",
+    "updatedAt": "2026-12-03T19:18:20.839Z",
+    "createdAt": "2026-12-03T19:18:20.839Z",
+    "revision": 1,
+    "ownerName": "tester",
+    "readOnly": false
+   },
+   {
+    "name": "Dark jeans",
+    "categoryId": "bottoms",
+    "brand": "",
+    "size": "",
+    "fabric": "",
+    "color": "#1f2a44",
+    "secondaryColor": "",
+    "tags": [],
+    "styles": [
+     "Casual"
+    ],
+    "occasion": "",
+    "status": "active",
+    "notes": "",
+    "favorite": false,
+    "shade": "",
+    "finish": "",
+    "openedOn": "",
+    "expiresOn": "",
+    "avoid": false,
+    "removeBackground": true,
+    "garmentMeasurements": "",
+    "photos": [],
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "fb568dcb-0abc-4050-a7c5-1f7011c9cb7b",
+    "updatedAt": "2026-12-03T19:18:20.838Z",
+    "createdAt": "2026-12-03T19:18:20.838Z",
+    "revision": 1,
+    "ownerName": "tester",
+    "readOnly": false
+   },
+   {
+    "name": "Linen shirt",
+    "categoryId": "tops",
+    "brand": "Acme",
+    "size": "M",
+    "fabric": "Linen",
+    "color": "#f4f1ea",
+    "secondaryColor": "",
+    "tags": [
+     "summer"
+    ],
+    "styles": [
+     "Minimalist",
+     "Classic"
+    ],
+    "occasion": "",
+    "status": "active",
+    "notes": "",
+    "favorite": false,
+    "shade": "",
+    "finish": "",
+    "openedOn": "",
+    "expiresOn": "",
+    "avoid": false,
+    "removeBackground": true,
+    "garmentMeasurements": "",
+    "photos": [
+     {
+      "id": "ed1fd875-dd87-4036-884b-af142ccc50ae",
+      "mime": "image/png"
+     }
+    ],
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "10121011-7724-41fb-9615-3aafc2dd2202",
+    "updatedAt": "2026-12-03T19:18:20.848Z",
+    "createdAt": "2026-12-03T19:18:20.837Z",
+    "revision": 2,
+    "ownerName": "tester",
+    "readOnly": false
+   }
+  ],
+  "outfit": [
+   {
+    "name": "Weekend",
+    "itemIds": [
+     "10121011-7724-41fb-9615-3aafc2dd2202",
+     "fb568dcb-0abc-4050-a7c5-1f7011c9cb7b",
+     "a03c9b53-af37-4e64-bee0-273295c08a3a"
+    ],
+    "occasion": "Everyday",
+    "notes": "Roll the sleeves",
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "f2d7d13a-1076-4112-9f7e-93976baa47fc",
+    "updatedAt": "2026-12-03T19:18:20.849Z",
+    "createdAt": "2026-12-03T19:18:20.849Z",
+    "revision": 1,
+    "ownerName": "tester",
+    "readOnly": false
+   }
+  ],
+  "profile": [
+   {
+    "unit": "cm",
+    "measurements": {
+     "waist": 81,
+     "height": 178
+    },
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "10944a15-5e35-45a0-b95b-169b54215637",
+    "updatedAt": "2026-12-03T19:18:20.852Z",
+    "createdAt": "2026-12-03T19:18:20.852Z",
+    "revision": 1
+   }
+  ],
+  "wear": [
+   {
+    "date": "2026-11-20",
+    "items": [
+     {
+      "id": "10121011-7724-41fb-9615-3aafc2dd2202",
+      "name": "Linen shirt"
+     },
+     {
+      "id": "fb568dcb-0abc-4050-a7c5-1f7011c9cb7b",
+      "name": "Dark jeans"
+     }
+    ],
+    "ownerId": "10944a15-5e35-45a0-b95b-169b54215637",
+    "id": "14380071-fe9c-4f57-9e3e-476a18d36ab4",
+    "updatedAt": "2026-12-03T19:18:20.850Z",
+    "createdAt": "2026-12-03T19:18:20.850Z",
+    "revision": 1
+   }
+  ]
+ },
+ "media": {
+  "ed1fd875-dd87-4036-884b-af142ccc50ae": {
+   "data": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAKUlEQVQ4jWP48vEVVRDDqEFfRsPoy2g6+jiaRT6OFiOvRkvIVwNZiwAAHsdSG83kdV8AAAAASUVORK5CYII=",
+   "sha256": "355a1784f3fab17c23487bb18108666d79dd82ffa15398ce3d2e28eed8113f0c"
+  }
+ }
+}
