@@ -1,0 +1,8 @@
+# Host-installed Caddy. Set this domain to the same origin as APP_ORIGIN.
+closet.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+# For a proxy container on the Portainer stack's shared network, use instead:
+# closet.example.com {
+#     reverse_proxy fashionablyquick:3000
+# }

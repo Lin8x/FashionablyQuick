@@ -1,0 +1,38 @@
+{
+  "name": "fashionably-quick",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "start": "node apps/api/server.js",
+    "test": "node --test --test-isolation=none tests/*.test.js",
+    "format": "prettier --write apps packages tests scripts/*.js vite.config.js",
+    "api:spec": "node scripts/openapi.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/multipart": "^9.3.0",
+    "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^10.1.11",
+    "fastify": "^5.6.2",
+    "lucide-react": "^0.468.0",
+    "otpauth": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sharp": "^0.35.5",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

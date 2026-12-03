@@ -1,0 +1,39 @@
+# Docker Standalone stack for an existing containerized TLS reverse proxy.
+# Build/import the image on this Docker endpoint first, or use your own registry.
+services:
+  app:
+    image: ${APP_IMAGE:?Set an image available on this Docker endpoint}
+    init: true
+    environment:
+      DEPLOYMENT_MODE: private-web
+      APP_ORIGIN: ${APP_ORIGIN:?Set the exact public HTTPS origin}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong initial admin password}
+      DATA_DIR: /data
+      BACKUP_CLOUD_JSON: ${BACKUP_CLOUD_JSON:-}
+      NODE_OPTIONS: --max-old-space-size=160
+    volumes:
+      - closet:/data
+    networks:
+      proxy:
+        aliases:
+          - fashionablyquick
+    expose:
+      - "3000"
+    mem_limit: 900000000
+    memswap_limit: 900000000
+    cpus: 2
+    pids_limit: 64
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  closet:
+    external: true
+    name: ${CLOSET_VOLUME:?Set the existing or newly created data volume name}
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?Set the reverse proxy shared Docker network}

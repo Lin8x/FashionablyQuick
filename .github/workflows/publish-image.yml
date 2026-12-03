@@ -1,0 +1,33 @@
+name: Build and publish container
+# Manual only: uploading the repository does not automatically publish an image.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and publish reviewed source to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GH_REPOSITORY,,}:sha-${GH_COMMIT}"
+          docker build --pull --tag "$image" .
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GH_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker push "$image"
+          printf '### Portainer image\n\nSet `APP_IMAGE=%s` in your stack.\n\nBuilt for linux/amd64 only.\n' "$image" >> "$GITHUB_STEP_SUMMARY"

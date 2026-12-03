@@ -1,0 +1,26 @@
+services:
+  app:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - closet:/data
+    environment:
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-local}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-fashion}
+      BACKUP_CLOUD_JSON: ${BACKUP_CLOUD_JSON:-}
+      NODE_OPTIONS: --max-old-space-size=160
+    mem_limit: 900000000
+    memswap_limit: 900000000
+    cpus: 2
+    pids_limit: 64
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  closet:

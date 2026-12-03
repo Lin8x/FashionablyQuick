@@ -1,0 +1,24 @@
+node_modules
+dist
+data
+.git
+.env
+*.sqlite*
+models
+.venv
+
+# Operator deployment credentials and backups
+deploy/server.env
+*.env.local
+backups/
+
+*.env
+.env.*
+!.env.example
+
+# Local tools and credential directories are never image source
+.aws
+.codex
+.agents
+.ssh
+**/rclone.conf

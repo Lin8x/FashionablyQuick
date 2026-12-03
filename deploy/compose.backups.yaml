@@ -1,0 +1,29 @@
+# Overlay: docker compose -f compose.yaml -f deploy/compose.backups.yaml ...
+services:
+  app:
+    environment:
+      BACKUP_DIR: /backups
+      BACKUP_EXTERNAL_REMOTE: ${BACKUP_REMOTE:?Set BACKUP_REMOTE}
+    volumes:
+      - ${BACKUP_PATH:?Set BACKUP_PATH to a private writable host directory}:/backups
+  backup-upload:
+    image: rclone/rclone:1.76.0
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        while true; do
+          rclone copy /backups "$${BACKUP_REMOTE}" --config /config/rclone.conf --include '*.json.gz' --transfers 1 --checkers 1 --retries 2 --low-level-retries 2 --timeout 60s --stats 0 || echo 'Backup upload failed; retrying next interval' >&2
+          sleep 3600
+        done
+    environment:
+      BACKUP_REMOTE: ${BACKUP_REMOTE:?Set BACKUP_REMOTE, for example cloud:private-closet}
+    volumes:
+      - ${BACKUP_PATH:?}:/backups:ro
+      - ${RCLONE_CONFIG_DIR:?Set RCLONE_CONFIG_DIR containing rclone.conf}:/config
+    mem_limit: 128000000
+    memswap_limit: 128000000
+    pids_limit: 32
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped

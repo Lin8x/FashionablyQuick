@@ -1,0 +1,34 @@
+# Complete standalone file. Do not merge with the local compose.yaml.
+# TLS proxy runs on the host and forwards to 127.0.0.1:3000.
+services:
+  app:
+    image: ${APP_IMAGE:-fashionablyquick:local}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    init: true
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    environment:
+      DEPLOYMENT_MODE: private-web
+      APP_ORIGIN: ${APP_ORIGIN:?Set the exact public HTTPS origin}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong initial admin password}
+      DATA_DIR: /data
+      BACKUP_CLOUD_JSON: ${BACKUP_CLOUD_JSON:-}
+      NODE_OPTIONS: --max-old-space-size=160
+    volumes:
+      - closet:/data
+    mem_limit: 900000000
+    memswap_limit: 900000000
+    cpus: 2
+    pids_limit: 64
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  closet:
+    external: true
+    name: ${CLOSET_VOLUME:?Set the existing or newly created data volume name}

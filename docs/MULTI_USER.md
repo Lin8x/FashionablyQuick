@@ -1,0 +1,20 @@
+# Multi-user requirements (2026-11-16)
+
+This document records the next account-system revision. The account/sharing implementation now exists; see RUNNING.md and STATUS.md for current behavior and verification. This remains the contract for further changes.
+
+- Default theme: Black (true black background); retain regular Dark, Midnight, Forest and Light.
+- Each account stores its theme and per-theme optional accent override server-side. The admin-selected default applies to new/unconfigured accounts and the login page. Personal overrides must never leak between users sharing a browser.
+- Compose reads ADMIN_USERNAME and ADMIN_PASSWORD from `.env`, defaulting to `admin` and `fashion`. Bootstrap happens once on an empty database. Restarting with changed variables must not overwrite an existing account or password. Administrators can change their own username after reauthentication. Defaults are development credentials; configure replacements before exposing the server.
+- Accounts have immutable IDs, unique case-insensitive usernames, role admin/user, password hash, credential revision, optional TOTP state and personal appearance settings. Ownership uses immutable IDs, never usernames.
+- Users can change their own password after reauthentication and recover forgotten passwords with a verified reset mechanism. No password reset may be authorized merely by entering a username. An administrator can issue a short-lived, single-use reset token for any account. Tokens are hashed, expire, revoke sessions after use and do not silently disable TOTP. Document a host-side admin recovery mechanism separately.
+- Clothing, photos, outfits, jobs, measurements, wear events and exports must be ownership-scoped. Anonymous users cannot access them. Profile/credentials are never shared by wardrobe grants.
+- Administrators can view all wardrobes and outfits with visible owner tags. Normal users see their own inventory plus explicit read-only grants. Sharing a whole wardrobe and sharing specific clothing/outfit records are separate permissions. Revocation applies immediately to API queries, direct IDs, media, thumbnails and exports.
+- An outfit grant must define access to its referenced clothing images: grant the minimal read access needed for the outfit preview without revealing the rest of that owner's wardrobe. Users cannot edit/delete shared records or acquire access by forging owner IDs or nested references.
+- Admin controls cover account creation, username management, reset issuance, per-user sharing policies, and installation appearance defaults. Prevent deleting/demoting the final administrator.
+- Migrate the old owner and all unowned data transactionally to a stable administrator ID. Back up before migration; refuse partial ownership migration. Existing sessions must be reissued or revoked when the identity schema changes.
+- Tests must prove isolation with at least two normal users and one administrator, including direct-media access, generators, backup/restore, deletion, jobs, TOTP and grant revocation. Do not enable multi-user UI before backend isolation passes.
+
+Update OPERATIONS.md and USER_GUIDE.md with exact Compose startup, environment variables, bootstrap semantics, account/sharing administration, password recovery and backup migration steps when implemented.
+
+## Whole-app review and server safeguards — 2026-11-18
+See UX_REVIEW for the current screen-by-screen audit. Validate named/read-only dialogs, saved-outfit and picker search, persistent strict-generation feedback, presets and advanced summaries, keyboard tab semantics, addressable sections and mobile Escape/focus handling. Shared viewers must have no save/favorite/delete affordances. Fresh private-web bootstrap now requires a password of at least 12 characters and a canonical HTTPS origin; existing accounts/legacy migrations remain preserved. Server/Portainer manifests and storage/proxy instructions live in DEPLOYMENT.md. Manifest validation does not prove a running deployment or memory budget.
