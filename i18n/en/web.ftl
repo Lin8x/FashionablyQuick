@@ -651,3 +651,16 @@ sharing-need-code = Add at least one sharing code.
 sharing-need-choice = Choose something to share, or share everything.
 sharing-created = Shared. Your friend sees it after both of you sync.
 
+
+## Notifications (Web Push)
+sync-synced = Synced.
+push-title = Notifications
+push-help = Get a notification when your other devices change something or a friend shares with you. The server only learns that something arrived, never what.
+push-toggle = Notify me when something arrives
+push-notification-title = FashionablyQuick
+push-notification-body = Something new arrived for your closet.
+push-on = Notifications are on.
+push-off = Notifications are off.
+push-blocked = Notifications are blocked for this site in your browser's settings.
+push-unsupported = This browser can't receive notifications for web apps. On iPhone and iPad, add the app to your Home Screen first.
+push-server-off = Your server has notifications turned off.

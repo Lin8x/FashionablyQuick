@@ -17,6 +17,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "skip-waiting") self.skipWaiting();
+  if (event.data?.type === "push-text") event.waitUntil(caches.open(RUNTIME).then((c) => c.put(PUSH_TEXT, new Response(JSON.stringify(event.data.text)))));
 });
 
 self.addEventListener("fetch", (event) => {
@@ -36,4 +37,29 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(caches.match(event.request).then((r) => r || fetch(event.request)));
+});
+
+// Web Push. The relay sends empty pushes ("something arrived"), never content. If the app is open
+// it syncs; otherwise one notification (in the person's language, stored when they turned
+// notifications on) replaces the last.
+const PUSH_TEXT = "/__push-text";
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const visible = windows.filter((w) => w.visibilityState === "visible");
+      for (const w of windows) w.postMessage({ type: "sync" });
+      if (visible.length) return;
+      const stored = await caches.open(RUNTIME).then((c) => c.match(PUSH_TEXT));
+      const text = stored ? await stored.json() : { title: "FashionablyQuick", body: "Something new arrived for your closet." };
+      await self.registration.showNotification(text.title, { body: text.body, tag: "fq-sync", icon: "/icon-192.png", badge: "/icon-192.png" });
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => (ws.length ? ws[0].focus() : self.clients.openWindow("/"))),
+  );
 });

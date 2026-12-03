@@ -90,6 +90,7 @@ paths:
                   registration: { type: string, enum: [invite] }
                   maxUpload: { type: integer }
                   legacyImport: { type: boolean, description: A 0.1.0 volume can be migrated at /migrate }
+                  pushKey: { type: [string, "null"], description: "The relay's VAPID public key (base64url uncompressed P-256 point) for Web Push, or null when PUSH=off" }
   /v1/auth/challenge:
     post:
       summary: Get a one-time challenge (valid 5 minutes)
@@ -275,6 +276,30 @@ paths:
       summary: Remove a revoked share's package (owner's closet)
       responses:
         "204": { description: Deleted }
+  /v1/push:
+    put:
+      summary: Wake this device with empty Web Push messages when something arrives for it
+      description: |
+        The relay sends the endpoint an empty push (no payload, VAPID-signed) when another device
+        of the closet stores a message or something lands in this device's mailbox, at most once a
+        minute. Endpoints must be HTTPS on a browser push service or a host in PUSH_HOSTS.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, format: uri, maxLength: 1024 }
+      responses:
+        "204": { description: Subscribed }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { description: Push is off on this server }
+    delete:
+      summary: Stop waking this device
+      responses:
+        "204": { description: Unsubscribed }
   /v1/usage:
     get:
       summary: The closet's storage on this server

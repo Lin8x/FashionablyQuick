@@ -178,6 +178,23 @@ try {
   await shot(f, "shared-with-friend");
   assert.equal(await f.getByRole("button", { name: "Add to my closet" }).count(), 0, "nothing to edit in a share");
 
+  step("a Web Push wake-up makes an open app sync");
+  const cdp = await b.context().newCDPSession(b);
+  await cdp.send("ServiceWorker.enable");
+  const reg = await new Promise((resolve) => {
+    cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
+      const r = registrations.find((x) => !x.isDeleted && x.scopeURL.startsWith(origin));
+      if (r) resolve(r.registrationId);
+    });
+  });
+  const before = await b.evaluate(() => JSON.parse(localStorage.getItem("fashionablyquick.sync")).lastSync);
+  await b.waitForTimeout(50);
+  await cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(origin).origin, registrationId: reg, data: "" });
+  await b.waitForFunction((t) => JSON.parse(localStorage.getItem("fashionablyquick.sync")).lastSync !== t, before, { timeout: 30000 });
+  await b.getByRole("button", { name: "Settings", exact: true }).click();
+  await b.getByRole("tab", { name: "Sync & devices" }).click();
+  await b.getByLabel("Notify me when something arrives").waitFor();
+
   step("locks and unlocks");
   await a.getByRole("button", { name: "Lock closet" }).click();
   await a.getByRole("button", { name: "Start a new closet" }).or(a.getByRole("heading", { name: "Closet" })).first().waitFor();

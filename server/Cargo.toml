@@ -34,6 +34,9 @@ scrypt = { version = "0.12", default-features = false }
 totp-rs = { version = "6", default-features = false, features = ["std"] }
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 thiserror = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "http2"] }
+p256 = { version = "0.14.0", features = ["ecdsa", "pkcs8"] }
+url = "2.5.9"
 
 [dev-dependencies]
 tempfile = "3"

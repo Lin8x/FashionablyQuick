@@ -35,6 +35,10 @@ impl Server {
     }
 
     fn with(extra: &[(&str, &str)]) -> Server {
+        Self::configured(extra, |_| {})
+    }
+
+    fn configured(extra: &[(&str, &str)], tweak: impl FnOnce(&mut Config)) -> Server {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("web")).unwrap();
         std::fs::write(
@@ -42,7 +46,9 @@ impl Server {
             "<!doctype html><title>FashionablyQuick</title>",
         )
         .unwrap();
-        let state = AppState::new(config(dir.path(), extra)).unwrap();
+        let mut cfg = config(dir.path(), extra);
+        tweak(&mut cfg);
+        let state = AppState::new(cfg).unwrap();
         Server { state, dir }
     }
 
@@ -388,6 +394,170 @@ async fn two_devices_sync_through_the_relay() {
         .0,
         StatusCode::BAD_REQUEST
     );
+}
+
+/// A stand-in push service that records what it receives.
+async fn fake_push_service() -> (
+    String,
+    tokio::sync::mpsc::UnboundedReceiver<(String, String, usize)>,
+) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let app = axum::Router::new().route(
+        "/push/{id}",
+        axum::routing::post(
+            move |axum::extract::Path(id): axum::extract::Path<String>,
+                  h: axum::http::HeaderMap,
+                  body: axum::body::Bytes| {
+                let tx = tx.clone();
+                async move {
+                    let auth = h
+                        .get("authorization")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_owned();
+                    tx.send((id.clone(), auth, body.len())).unwrap();
+                    if id == "gone" {
+                        StatusCode::GONE
+                    } else {
+                        StatusCode::CREATED
+                    }
+                }
+            },
+        ),
+    );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (format!("http://127.0.0.1:{}", addr.port()), rx)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn devices_are_woken_by_empty_pushes() {
+    let (service, mut rx) = fake_push_service().await;
+    let s = Server::configured(&[("PUSH_HOSTS", "127.0.0.1")], |c| c.push_allow_http = true);
+    let (_, info) = s
+        .json(Method::GET, "/v1/info", None, serde_json::Value::Null)
+        .await;
+    let key = info["pushKey"].as_str().unwrap().to_owned();
+    let (mut a, _da) = closet();
+    let (b, _db) = join(&mut a);
+    let ta = token(&s.register(&a, &s.invite(50 << 20)).await.1);
+    s.json(
+        Method::POST,
+        "/v1/devices",
+        Some(&ta),
+        serde_json::json!({ "public": B64.encode(b.public_identity().to_bytes()) }),
+    )
+    .await;
+    let tb = token(&s.sign_in(&b).await.1);
+
+    // Only known push services.
+    let (st, _) = s
+        .json(
+            Method::PUT,
+            "/v1/push",
+            Some(&tb),
+            serde_json::json!({ "endpoint": "https://attacker.example/x" }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    let (st, _) = s
+        .json(
+            Method::PUT,
+            "/v1/push",
+            Some(&tb),
+            serde_json::json!({ "endpoint": format!("{service}/push/b") }),
+        )
+        .await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+
+    // A's batch wakes B (not A), with an empty body and a VAPID token for the relay's key.
+    let send = |n: u8| {
+        s.raw(
+            Method::POST,
+            "/v1/messages",
+            &ta,
+            &[("x-fq-kind", "batch")],
+            vec![n; 10],
+        )
+    };
+    assert_eq!(send(1).await.0, StatusCode::OK);
+    let (id, auth, len) = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((id.as_str(), len), ("b", 0));
+    assert!(
+        auth.starts_with("vapid t=") && auth.ends_with(&format!(", k={key}")),
+        "{auth}"
+    );
+    // At most one wake-up a minute.
+    assert_eq!(send(2).await.0, StatusCode::OK);
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv())
+            .await
+            .is_err()
+    );
+
+    // A mailbox message wakes its recipient; a gone subscription is forgotten.
+    let ma = token(&s.sign_in(&a).await.1);
+    s.json(
+        Method::PUT,
+        "/v1/push",
+        Some(&ma),
+        serde_json::json!({ "endpoint": format!("{service}/push/gone") }),
+    )
+    .await;
+    let (st, _) = s
+        .raw(
+            Method::POST,
+            &format!("/v1/mailbox/{}", a.device_id()),
+            &tb,
+            &[("x-fq-kind", "share-key")],
+            vec![7],
+        )
+        .await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let (id, _, _) = tokio::time::timeout(std::time::Duration::from_secs(10), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(id, "gone");
+    for _ in 0..50 {
+        let n: i64 = s
+            .state
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM push_subscriptions", [], |r| r.get(0))
+            .unwrap();
+        if n == 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let n: i64 = s
+        .state
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM push_subscriptions", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1);
+    // Unsubscribing.
+    assert_eq!(
+        s.raw(Method::DELETE, "/v1/push", &tb, &[], vec![]).await.0,
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn push_can_be_turned_off() {
+    let s = Server::with(&[("PUSH", "off")]);
+    let (_, info) = s
+        .json(Method::GET, "/v1/info", None, serde_json::Value::Null)
+        .await;
+    assert!(info["pushKey"].is_null());
 }
 
 #[tokio::test]

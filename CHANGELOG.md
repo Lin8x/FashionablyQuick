@@ -25,6 +25,9 @@ All notable changes to FashionablyQuick are documented here. The format follows
   with on-device background removal, sync and pairing, a conflict inbox, encrypted backups to files,
   the browser and your own WebDAV, HTTP or S3-compatible storage, About and diagnostics, a command
   palette and a Match system theme.
+- Friend-share screens in the web app, with every web string in the translation catalogs.
+- Notifications in the web app: the relay wakes a device with an empty, VAPID-signed Web Push
+  message when something arrives for it.
 - A distroless multi-arch Docker image with Compose, Portainer, proxy and NAS files, and a signed
   image publishing workflow.
 

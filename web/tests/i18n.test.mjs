@@ -50,7 +50,7 @@ test("components have no hard-coded user-facing text", () => {
       if (ts.isJsxText(n) && /[A-Za-z]{2,}/.test(n.text)) report(n, "JSX text");
       if (ts.isJsxAttribute(n) && ATTRS.has(n.name.getText(sf)) && n.initializer && ts.isStringLiteral(n.initializer) && /[A-Za-z]{2,}/.test(n.initializer.text)) report(n, "attribute");
       // Sentence-like literals: two or more words starting with a capital letter.
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && /^[A-Z][a-z]+(\s+\S+)+/.test(n.text) && !ts.isImportDeclaration(n.parent) && !(ts.isCallExpression(n.parent) && n.parent.expression.getText(sf) === "t")) report(n, "string");
+      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && (/^[A-Z][a-z]+(\s+\S+)+/.test(n.text) || /^[A-Z][a-z]+[.!?]$/.test(n.text)) && !ts.isImportDeclaration(n.parent) && !(ts.isCallExpression(n.parent) && n.parent.expression.getText(sf) === "t")) report(n, "string");
       ts.forEachChild(n, v);
     };
     v(sf);

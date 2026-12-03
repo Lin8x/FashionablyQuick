@@ -4,7 +4,7 @@ import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { call } from "./core/client";
-import { addDevice, disconnect, onSync, register, removeDevice, syncNow, syncState } from "./sync";
+import { addDevice, disablePush, disconnect, enablePush, onSync, pushSupported, register, removeDevice, syncNow, syncState } from "./sync";
 
 export function SyncSettings({ notify, onChanged }: { notify: (s: string) => void; onChanged: () => Promise<void> }) {
   const [state, setState] = useState(syncState);
@@ -54,7 +54,7 @@ export function SyncSettings({ notify, onChanged }: { notify: (s: string) => voi
               {state.lastError ? t("settings-sync-last-attempt-failed-x", { lastError: state.lastError }) : state.lastSync ? t("settings-sync-last-synced-x", { value: new Date(state.lastSync).toLocaleString() }) : t("settings-sync-not-synced-yet")}
             </p>
             <div className="button-row">
-              <button className="button primary" disabled={busy} onClick={() => act(() => syncNow(), "Synced.")}>
+              <button className="button primary" disabled={busy} onClick={() => act(() => syncNow(), t("sync-synced"))}>
                 <RefreshCw size={16} /> {" "}{t("settings-sync-sync-now")}</button>
               <button className="text-button" onClick={() => (disconnect(), setState(syncState()))}>
                 {t("settings-sync-stop-syncing-on-this-device")}</button>
@@ -74,6 +74,26 @@ export function SyncSettings({ notify, onChanged }: { notify: (s: string) => voi
           </form>
         )}
       </section>
+
+      {state.enabled && (
+        <section className="settings-card">
+          <h2>{t("push-title")}</h2>
+          <p className="muted">{t("push-help")}</p>
+          {pushSupported() ? (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!state.push}
+                disabled={busy}
+                onChange={(e) => (e.target.checked ? act(() => enablePush(), t("push-on")) : act(() => disablePush(), t("push-off")))}
+              />{" "}
+              {t("push-toggle")}
+            </label>
+          ) : (
+            <p className="hint">{t("push-unsupported")}</p>
+          )}
+        </section>
+      )}
 
       <section className="settings-card">
         <h2>{t("settings-sync-devices")}</h2>

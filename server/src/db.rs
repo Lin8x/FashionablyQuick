@@ -6,7 +6,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// Schema migrations; index + 1 is the version. Append only.
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
     CREATE TABLE operator(
         id INTEGER PRIMARY KEY CHECK(id = 1), username TEXT NOT NULL,
         password TEXT NOT NULL, totp_secret TEXT, totp_last INTEGER) STRICT;
@@ -39,7 +40,14 @@ const MIGRATIONS: &[&str] = &[r#"
         id TEXT PRIMARY KEY, collection TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
         readers TEXT NOT NULL, package BLOB NOT NULL, updated INTEGER NOT NULL) STRICT;
     CREATE TABLE migration_codes(account TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(account, code)) STRICT;
-"#];
+"#,
+    r#"
+    CREATE TABLE settings(key TEXT PRIMARY KEY, value BLOB NOT NULL) STRICT;
+    CREATE TABLE push_subscriptions(
+        device TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL, created INTEGER NOT NULL, last_push INTEGER NOT NULL DEFAULT 0) STRICT;
+"#,
+];
 
 /// The shared database handle.
 pub type Db = Arc<Mutex<Connection>>;

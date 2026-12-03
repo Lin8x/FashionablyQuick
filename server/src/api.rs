@@ -78,7 +78,7 @@ pub async fn post_message(
     if body.is_empty() {
         return Err(ApiError::bad("EMPTY", "Nothing to store."));
     }
-    let seq = s
+    let (seq, others) = s
         .with_db(move |c| {
             let tx = c.unchecked_transaction()?;
             charge(&tx, &me.collection, body.len() as i64)?;
@@ -87,10 +87,12 @@ pub async fn post_message(
                 params![me.collection, me.id, kind, body.to_vec(), now()],
             )?;
             let seq = tx.last_insert_rowid();
+            let others = crate::push::others(&tx, &me.collection, &me.id)?;
             tx.commit()?;
-            Ok(seq)
+            Ok((seq, others))
         })
         .await?;
+    crate::push::wake(&s, others);
     s.metrics
         .messages
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -244,9 +246,13 @@ pub async fn post_mailbox(
             "INSERT INTO mailbox(recipient, sender, kind, body, created) VALUES(?, ?, ?, ?, ?)",
             params![recipient, me.id, kind, body.to_vec(), now()],
         )?;
-        Ok(StatusCode::NO_CONTENT)
+        Ok(recipient)
     })
     .await
+    .map(|recipient| {
+        crate::push::wake(&s, vec![recipient]);
+        StatusCode::NO_CONTENT
+    })
 }
 
 /// `GET /v1/mailbox`
@@ -410,11 +416,19 @@ pub async fn usage(
 
 /// `GET /v1/info`: public facts about this server.
 pub async fn info(State(s): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let push_key = if s.cfg.push {
+        s.with_db(|c| Ok(crate::push::public_key(&crate::push::vapid_key(c)?)))
+            .await
+            .ok()
+    } else {
+        None
+    };
     Json(serde_json::json!({
         "name": "FashionablyQuick",
         "version": fq_core::VERSION,
         "registration": "invite",
         "maxUpload": s.cfg.max_upload,
+        "pushKey": push_key,
         "legacyImport": s.legacy_available(),
     }))
 }
@@ -447,6 +461,7 @@ pub async fn metrics(State(s): State<Arc<AppState>>) -> ApiResult<Response> {
         .metrics
         .messages
         .load(std::sync::atomic::Ordering::Relaxed);
+    let pushes = s.metrics.pushes.load(std::sync::atomic::Ordering::Relaxed);
     let (collections, devices, bytes): (i64, i64, i64) = s
         .with_db(|c| {
             Ok(c.query_row(
@@ -459,6 +474,7 @@ pub async fn metrics(State(s): State<Arc<AppState>>) -> ApiResult<Response> {
     let body = format!(
         "# HELP fashionablyquick_requests_total HTTP requests served.\n# TYPE fashionablyquick_requests_total counter\nfashionablyquick_requests_total {requests}\n\
          # HELP fashionablyquick_messages_total Sync messages stored since start.\n# TYPE fashionablyquick_messages_total counter\nfashionablyquick_messages_total {messages}\n\
+         # HELP fashionablyquick_pushes_total Empty Web Push wake-ups accepted by push services since start.\n# TYPE fashionablyquick_pushes_total counter\nfashionablyquick_pushes_total {pushes}\n\
          # HELP fashionablyquick_collections Closets on this server.\n# TYPE fashionablyquick_collections gauge\nfashionablyquick_collections {collections}\n\
          # HELP fashionablyquick_devices Active devices.\n# TYPE fashionablyquick_devices gauge\nfashionablyquick_devices {devices}\n\
          # HELP fashionablyquick_stored_bytes Encrypted bytes stored.\n# TYPE fashionablyquick_stored_bytes gauge\nfashionablyquick_stored_bytes {bytes}\n"

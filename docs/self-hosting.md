@@ -92,6 +92,8 @@ to that user.
 | `DEFAULT_QUOTA_MB` | `2048` | Storage per closet unless its invite says otherwise |
 | `MAX_UPLOAD_MB` | `32` | Largest single upload |
 | `METRICS` | `off` | `on` serves Prometheus counters at `/metrics` (counts only) |
+| `PUSH` | `on` | `off` stops notifications: no Web Push wake-ups are sent |
+| `PUSH_HOSTS` | | Extra push hosts allowed besides the browsers' own services, comma-separated (a leading dot allows subdomains), e.g. a self-hosted ntfy for UnifiedPush |
 | `WEB_DIR` | `/app/web` | The built web app (set in the image) |
 
 Changing `ADMIN_USERNAME` or `ADMIN_PASSWORD` later doesn't change an existing operator account;
@@ -160,6 +162,16 @@ docker compose stop
 docker run --rm -v closet:/data:ro -v "$PWD":/backup debian:12 tar czf /backup/fashionablyquick-server.tgz -C /data .
 docker compose start
 ```
+
+## Notifications
+
+People can turn on **Settings → Sync & devices → Notify me when something arrives**. The server
+then sends their browser an *empty* Web Push message when another of their devices changes
+something or a friend shares with them, at most once a minute per device. The push carries no
+content, so the browser's push service (Google, Mozilla, Apple or Microsoft) learns only that
+something arrived. The server makes its own push key (VAPID) on first start and keeps it in its
+database. It only sends to the browsers' push services and the hosts in `PUSH_HOSTS`, over HTTPS,
+so it needs outgoing HTTPS for this. Set `PUSH=off` to turn it off.
 
 ## Health and monitoring
 

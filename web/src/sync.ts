@@ -15,6 +15,7 @@ export type SyncState = {
   lastSync?: string;
   lastError?: string;
   uploadedPhotos: string[];
+  push?: boolean;
 };
 
 export function syncState(): SyncState {
@@ -56,8 +57,8 @@ async function request(server: string, path: string, init: RequestInit = {}, aut
   return res;
 }
 
-async function json(server: string, path: string, body?: unknown, auth = true) {
-  const res = await request(server, path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, auth);
+async function json(server: string, path: string, body?: unknown, auth = true, method = "POST") {
+  const res = await request(server, path, body === undefined ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, auth);
   return res.status === 204 ? null : res.json();
 }
 
@@ -329,7 +330,50 @@ export async function fingerprintOf(publicB64: string): Promise<string> {
     .join(" ");
 }
 
+/** Whether this browser could receive Web Push at all. */
+export function pushSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+function urlB64(s: string) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+/** Turns notifications on: asks the browser, subscribes, and gives the relay the endpoint only. */
+export async function enablePush() {
+  const s = syncState();
+  if (!pushSupported()) throw new Error(t("push-unsupported"));
+  const info = await (await request(s.server, "/v1/info", {}, false)).json();
+  if (!info.pushKey) throw new Error(t("push-server-off"));
+  if ((await Notification.requestPermission()) !== "granted") throw new Error(t("push-blocked"));
+  const reg = await navigator.serviceWorker.ready;
+  reg.active?.postMessage({ type: "push-text", text: { title: t("push-notification-title"), body: t("push-notification-body") } });
+  let sub = await reg.pushManager.getSubscription();
+  const key = urlB64(info.pushKey);
+  if (sub && !sameKey(sub.options.applicationServerKey, key)) await sub.unsubscribe().then(() => (sub = null));
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await json(s.server, "/v1/push", { endpoint: sub.endpoint }, true, "PUT");
+  save({ push: true });
+}
+
+function sameKey(a: ArrayBuffer | null, b: Uint8Array) {
+  if (!a) return false;
+  const x = new Uint8Array(a);
+  return x.length === b.length && x.every((v, i) => v === b[i]);
+}
+
+/** Turns notifications off here and on the relay. */
+export async function disablePush() {
+  const s = syncState();
+  save({ push: false });
+  const sub = await navigator.serviceWorker?.ready.then((r) => r.pushManager.getSubscription()).catch(() => null);
+  await sub?.unsubscribe().catch(() => {});
+  if (s.enabled) await request(s.server, "/v1/push", { method: "DELETE" }).catch(() => {});
+}
+
 export function disconnect() {
+  if (syncState().push) disablePush().catch(() => {});
   token = null;
   save({ enabled: false });
 }
@@ -344,5 +388,7 @@ export function startAutoSync() {
   timer = setInterval(tick, 3 * 60_000);
   window.addEventListener("online", tick);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && tick());
+  // A Web Push wake-up from the relay while the app is open.
+  navigator.serviceWorker?.addEventListener("message", (e) => e.data?.type === "sync" && tick());
   tick();
 }

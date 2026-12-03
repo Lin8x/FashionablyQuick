@@ -43,6 +43,13 @@ pub struct Config {
     pub default_quota: u64,
     /// Largest single upload, in bytes.
     pub max_upload: usize,
+    /// Send empty Web Push wake-ups to devices that asked for them.
+    pub push: bool,
+    /// Push hosts allowed besides the browsers' own services (for UnifiedPush distributors such
+    /// as a self-hosted ntfy). A leading dot allows subdomains.
+    pub push_hosts: Vec<String>,
+    /// Allow plain-HTTP push endpoints (tests only; not settable from the environment).
+    pub push_allow_http: bool,
 }
 
 /// A setting that can't be used.
@@ -136,7 +143,24 @@ impl Config {
             trusted_proxies,
             default_quota: mb("DEFAULT_QUOTA_MB", 2048)? * 1024 * 1024,
             max_upload: (mb("MAX_UPLOAD_MB", 32)? * 1024 * 1024) as usize,
+            push: !matches!(get("PUSH").as_deref(), Some("off" | "false" | "0")),
+            push_hosts: get("PUSH_HOSTS")
+                .map(|v| {
+                    v.split(',')
+                        .map(|h| h.trim().to_ascii_lowercase())
+                        .filter(|h| !h.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            push_allow_http: false,
         })
+    }
+
+    /// Who push services can contact about this server's pushes (the VAPID `sub`).
+    pub fn push_subject(&self) -> String {
+        self.origin
+            .clone()
+            .unwrap_or_else(|| "https://github.com/lin8x/fashionablyquick".into())
     }
 
     /// Cookies need `Secure` behind HTTPS.

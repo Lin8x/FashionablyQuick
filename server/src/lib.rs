@@ -12,6 +12,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod migrate;
+pub mod push;
 pub mod ratelimit;
 
 use axum::Router;
@@ -19,7 +20,7 @@ use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use config::{Config, Mode};
 use error::{ApiError, ApiResult};
 use std::net::SocketAddr;
@@ -34,6 +35,8 @@ pub struct Metrics {
     pub requests: AtomicU64,
     /// Sync messages stored.
     pub messages: AtomicU64,
+    /// Web Push wake-ups accepted by push services.
+    pub pushes: AtomicU64,
 }
 
 /// Shared server state.
@@ -46,6 +49,8 @@ pub struct AppState {
     pub limiter: ratelimit::RateLimiter,
     /// Counters.
     pub metrics: Metrics,
+    /// Outgoing HTTPS (Web Push). Follows no redirects.
+    pub http: reqwest::Client,
 }
 
 impl AppState {
@@ -62,6 +67,15 @@ impl AppState {
             db,
             limiter: Default::default(),
             metrics: Default::default(),
+            http: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(10))
+                .user_agent(concat!(
+                    "FashionablyQuick-relay/",
+                    env!("CARGO_PKG_VERSION")
+                ))
+                .build()
+                .map_err(|e| format!("HTTP client: {e}"))?,
         }))
     }
 
@@ -183,6 +197,7 @@ pub fn app(state: Arc<AppState>) -> Router {
                 .delete(api::delete_share),
         )
         .route("/usage", get(api::usage))
+        .route("/push", put(push::subscribe).delete(push::unsubscribe))
         .layer(DefaultBodyLimit::max(max));
     let operator = Router::new()
         .route("/", get(admin::dashboard))

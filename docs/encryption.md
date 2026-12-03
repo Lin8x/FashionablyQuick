@@ -268,7 +268,9 @@ A replica directory holds `closet.db` (SQLite, mode 0600, `secure_delete` on) an
 Table structure; record kinds and IDs (random UUIDs); field names; timestamps and device IDs on
 ops; whether a record is deleted; photo IDs, which item they belong to, their variant, size and
 SHA-256; held-back sync batches' reason and sender. On the relay server: batch sizes, timing and
-which device sent them.
+which device sent them. With notifications on, the relay also keeps the device's push endpoint, and
+the browser's push service (Google, Mozilla, Apple or Microsoft, or your UnifiedPush distributor)
+sees when the relay wakes that device. Pushes are empty: no closet data goes through them.
 
 ## Tests
 
