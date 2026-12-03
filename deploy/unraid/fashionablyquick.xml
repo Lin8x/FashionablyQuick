@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>FashionablyQuick</Name>
+  <Repository>ghcr.io/lin8x/fashionablyquick:latest</Repository>
+  <Registry>https://github.com/Lin8x/FashionablyQuick/pkgs/container/fashionablyquick</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Lin8x/FashionablyQuick/issues</Support>
+  <Project>https://github.com/Lin8x/FashionablyQuick</Project>
+  <Overview>Private wardrobe app: catalogue what you own, compose outfits and choose what to wear. This container is the web app and an end-to-end encrypted sync relay: it stores only encrypted data and its operator can't read closets.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/Lin8x/FashionablyQuick/main/web/public/icon-512.png</Icon>
+  <ExtraParams>--init --user 99:100 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true --memory 900m</ExtraParams>
+  <Config Name="Web UI port" Target="3000" Default="3000" Mode="tcp" Description="Put an HTTPS proxy in front of it for use beyond your network." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/fashionablyquick" Mode="rw" Description="Encrypted sync data (and a 0.1.0 closet to migrate, if any). Owned by Unraid's nobody:users (99:100), which the container runs as." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/fashionablyquick</Config>
+  <Config Name="Deployment mode" Target="DEPLOYMENT_MODE" Default="local|private-web" Description="private-web needs APP_ORIGIN and a strong ADMIN_PASSWORD." Type="Variable" Display="always" Required="true" Mask="false">local</Config>
+  <Config Name="Public HTTPS origin" Target="APP_ORIGIN" Default="" Description="For private-web: exactly https://your-domain, no trailing slash." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Operator username" Target="ADMIN_USERNAME" Default="admin" Description="First start only." Type="Variable" Display="always" Required="true" Mask="false">admin</Config>
+  <Config Name="Operator password" Target="ADMIN_PASSWORD" Default="" Description="First start only; 12 to 200 characters for private-web." Type="Variable" Display="always" Required="true" Mask="true"/>
+</Container>

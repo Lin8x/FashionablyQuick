@@ -1,24 +1,29 @@
-# Complete standalone file. Do not merge with the local compose.yaml.
-# TLS proxy runs on the host and forwards to 127.0.0.1:3000.
+# FashionablyQuick on a server, behind an HTTPS reverse proxy on the same host (Caddy, nginx,
+# Traefik...). The app listens on 127.0.0.1 only; the proxy terminates TLS 1.3.
+#
+#   cp deploy/server.env.example deploy/server.env   # then edit it
+#   docker compose --env-file deploy/server.env -f deploy/compose.server.yaml up -d
+#
+# A standalone file: don't combine it with the top-level compose.yaml.
 services:
   app:
-    image: ${APP_IMAGE:-fashionablyquick:local}
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    image: ${APP_IMAGE:-ghcr.io/lin8x/fashionablyquick:latest}
     init: true
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
     environment:
       DEPLOYMENT_MODE: private-web
-      APP_ORIGIN: ${APP_ORIGIN:?Set the exact public HTTPS origin}
+      APP_ORIGIN: ${APP_ORIGIN:?Set the exact public HTTPS origin, for example https://closet.example.com}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong initial admin password}
-      DATA_DIR: /data
-      BACKUP_CLOUD_JSON: ${BACKUP_CLOUD_JSON:-}
-      NODE_OPTIONS: --max-old-space-size=160
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a first-start operator password of 12 to 200 characters}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      METRICS: ${METRICS:-off}
+      DEFAULT_QUOTA_MB: ${DEFAULT_QUOTA_MB:-2048}
     volumes:
       - closet:/data
+    read_only: true
+    tmpfs:
+      - /tmp
     mem_limit: 900000000
     memswap_limit: 900000000
     cpus: 2
@@ -31,4 +36,4 @@ services:
 volumes:
   closet:
     external: true
-    name: ${CLOSET_VOLUME:?Set the existing or newly created data volume name}
+    name: ${CLOSET_VOLUME:-closet}

@@ -1,8 +1,16 @@
-# Host-installed Caddy. Set this domain to the same origin as APP_ORIGIN.
+# Caddy on the host. Caddy gets a certificate automatically and uses TLS 1.3 by default.
+# Use the same origin as APP_ORIGIN.
 closet.example.com {
-    reverse_proxy 127.0.0.1:3000
+	tls {
+		protocols tls1.3
+	}
+	request_body {
+		max_size 40MB
+	}
+	reverse_proxy 127.0.0.1:3000
 }
-# For a proxy container on the Portainer stack's shared network, use instead:
+
+# For a Caddy container on the Portainer stack's shared network:
 # closet.example.com {
-#     reverse_proxy fashionablyquick:3000
+# 	reverse_proxy fashionablyquick:3000
 # }

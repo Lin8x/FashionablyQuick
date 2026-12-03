@@ -104,3 +104,59 @@ jobs:
           name: e2e-screenshots
           path: ${{ runner.temp }}/e2e
           retention-days: 7
+
+  docker:
+    name: Docker image (build, locked-down run, migration, browser test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: fashionablyquick:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run it locked down, check health, restart, memory
+        run: |
+          docker run -d --name fq -p 127.0.0.1:3000:3000 -v fq-data:/data --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges:true --memory 900000000 --memory-swap 900000000 \
+            -e ADMIN_PASSWORD=ci-operator-password fashionablyquick:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/readyz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ | grep -q "<title>FashionablyQuick</title>"
+          curl -fsS http://127.0.0.1:3000/models/u2netp.onnx -o /dev/null
+          docker restart fq && sleep 3 && docker exec fq /app/fashionablyquick-server healthcheck
+          echo "### Docker image" >> "$GITHUB_STEP_SUMMARY"
+          docker images fashionablyquick:ci --format 'size: {{.Size}}' >> "$GITHUB_STEP_SUMMARY"
+          docker stats --no-stream --format 'idle memory: {{.MemUsage}}' fq >> "$GITHUB_STEP_SUMMARY"
+      - name: Migration from a 0.1.0 closet volume (uid 1000)
+        run: |
+          docker volume create old-closet
+          docker run --rm -v old-closet:/data -v "$PWD/crates/fq-core/tests/fixtures/legacy-volume:/src:ro" debian:12 \
+            sh -c 'cp -r /src/. /data/ && chown -R 1000:1000 /data'
+          docker run -d --name old -p 127.0.0.1:3001:3000 -v old-closet:/data --read-only --tmpfs /tmp --cap-drop ALL fashionablyquick:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3001/readyz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3001/v1/info | grep -q '"legacyImport":true'
+          curl -fsS -o /dev/null http://127.0.0.1:3001/migrate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Browser test against the container
+        working-directory: web
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          FQ_E2E_ORIGIN: http://127.0.0.1:3000
+          FQ_E2E_ADMIN_PASSWORD: ci-operator-password
+          FQ_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-docker
+        run: |
+          npm ci --no-audit --no-fund
+          npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-docker-screenshots
+          path: ${{ runner.temp }}/e2e-docker
+          retention-days: 7

@@ -18,20 +18,27 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../..");
 const chrome = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/chromium", "/opt/pw-browsers/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
 if (!chrome) throw new Error("Set CHROME_PATH to a Chrome or Chromium binary.");
-const server = [join(root, "target/release/fashionablyquick-server"), join(root, "target/debug/fashionablyquick-server")].find(existsSync);
-if (!server) throw new Error("Build the server first: ./scripts/build.sh server");
-
-const data = mkdtempSync(join(tmpdir(), "fq-e2e-"));
-const port = 39000 + Math.floor(Math.random() * 1000);
-const origin = `http://127.0.0.1:${port}`;
-const proc = spawn(server, [], {
-  env: { ...process.env, DATA_DIR: data, PORT: String(port), WEB_DIR: join(here, "../../dist"), ADMIN_PASSWORD: "e2e operator password", RUST_LOG: "warn" },
-  stdio: "inherit",
-});
-const cleanup = () => {
-  proc.kill();
-  rmSync(data, { recursive: true, force: true });
-};
+// FQ_E2E_ORIGIN tests an already-running server (for example the Docker image) instead of
+// starting one; FQ_E2E_ADMIN_PASSWORD is then its operator password.
+const external = process.env.FQ_E2E_ORIGIN;
+const adminPassword = external ? process.env.FQ_E2E_ADMIN_PASSWORD : "e2e operator password";
+let origin = external;
+let cleanup = () => {};
+if (!external) {
+  const server = [join(root, "target/release/fashionablyquick-server"), join(root, "target/debug/fashionablyquick-server")].find(existsSync);
+  if (!server) throw new Error("Build the server first: ./scripts/build.sh server");
+  const data = mkdtempSync(join(tmpdir(), "fq-e2e-"));
+  const port = 39000 + Math.floor(Math.random() * 1000);
+  origin = `http://127.0.0.1:${port}`;
+  const proc = spawn(server, [], {
+    env: { ...process.env, DATA_DIR: data, PORT: String(port), WEB_DIR: join(here, "../../dist"), ADMIN_PASSWORD: adminPassword, RUST_LOG: "warn" },
+    stdio: "inherit",
+  });
+  cleanup = () => {
+    proc.kill();
+    rmSync(data, { recursive: true, force: true });
+  };
+}
 
 async function waitFor(url) {
   for (let i = 0; i < 50; i++) {
@@ -48,7 +55,7 @@ async function inviteCode() {
     method: "POST",
     redirect: "manual",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: "username=admin&password=e2e+operator+password&code=",
+    body: `username=admin&password=${encodeURIComponent(adminPassword)}&code=`,
   });
   const cookie = login.headers.get("set-cookie").split(";")[0];
   const page = await (await fetch(origin + "/admin", { headers: { cookie } })).text();

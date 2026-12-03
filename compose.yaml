@@ -1,5 +1,14 @@
+# FashionablyQuick on this computer: the web app and an encrypted sync relay at
+# http://localhost:3000. Data lives in the `closet` volume (the same volume 0.1.0 used; its old
+# closets can be downloaded once at /migrate).
+#
+#   docker compose up -d --build        build from this source and start
+#   docker compose pull && docker compose up -d     update, once images are published
+#
+# For a server behind HTTPS, use deploy/compose.server.yaml instead.
 services:
   app:
+    image: ghcr.io/lin8x/fashionablyquick:${FQ_VERSION:-latest}
     build: .
     init: true
     ports:
@@ -11,8 +20,10 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-fashion}
-      BACKUP_CLOUD_JSON: ${BACKUP_CLOUD_JSON:-}
-      NODE_OPTIONS: --max-old-space-size=160
+      METRICS: ${METRICS:-off}
+    read_only: true
+    tmpfs:
+      - /tmp
     mem_limit: 900000000
     memswap_limit: 900000000
     cpus: 2

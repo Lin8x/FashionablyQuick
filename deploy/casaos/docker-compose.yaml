@@ -1,0 +1,52 @@
+# CasaOS: App Store → Custom Install → Import, and paste this.
+name: fashionablyquick
+services:
+  fashionablyquick:
+    image: ghcr.io/lin8x/fashionablyquick:latest
+    container_name: fashionablyquick
+    init: true
+    ports:
+      - target: 3000
+        published: "3000"
+        protocol: tcp
+    environment:
+      DEPLOYMENT_MODE: local
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: change-this-operator-password
+    volumes:
+      - type: bind
+        source: /DATA/AppData/fashionablyquick
+        target: /data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 900000000
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    x-casaos:
+      envs:
+        - container: ADMIN_PASSWORD
+          description:
+            en_us: First-start password for the server operator page (/admin).
+      volumes:
+        - container: /data
+          description:
+            en_us: Encrypted sync data. Must belong to uid 1000.
+x-casaos:
+  architectures: [amd64, arm64]
+  main: fashionablyquick
+  category: Utilities
+  author: Lin8x
+  developer: Lin8x
+  icon: https://raw.githubusercontent.com/Lin8x/FashionablyQuick/main/web/public/icon-512.png
+  tagline:
+    en_us: Your private, end-to-end encrypted closet
+  description:
+    en_us: Catalogue what you own, compose outfits and choose what to wear. The server stores only encrypted data.
+  title:
+    en_us: FashionablyQuick
+  port_map: "3000"
+  index: /

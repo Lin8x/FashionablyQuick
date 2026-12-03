@@ -48,7 +48,13 @@ pub type Db = Arc<Mutex<Connection>>;
 pub fn open(dir: &Path) -> Result<Db, rusqlite::Error> {
     std::fs::create_dir_all(dir)
         .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
-    let mut conn = Connection::open(dir.join("relay.sqlite"))?;
+    let path = dir.join("relay.sqlite");
+    let mut conn = Connection::open(&path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;")?;
     migrate(&mut conn)?;
     Ok(Arc::new(Mutex::new(conn)))

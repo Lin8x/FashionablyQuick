@@ -1,0 +1,16 @@
+# Traefik labels for the app service, for a Traefik container on the same Docker network with a
+# certificate resolver named "le". Add these to deploy/portainer.stack.yaml's app service.
+services:
+  app:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fashionablyquick.rule=Host(`closet.example.com`)
+      - traefik.http.routers.fashionablyquick.entrypoints=websecure
+      - traefik.http.routers.fashionablyquick.tls.certresolver=le
+      - traefik.http.routers.fashionablyquick.tls.options=tls13@file
+      - traefik.http.services.fashionablyquick.loadbalancer.server.port=3000
+# And in Traefik's dynamic configuration:
+# tls:
+#   options:
+#     tls13:
+#       minVersion: VersionTLS13

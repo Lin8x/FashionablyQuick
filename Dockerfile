@@ -1,30 +1,78 @@
-FROM rclone/rclone:1.76.0 AS cloud-tools
+# syntax=docker/dockerfile:1
+# FashionablyQuick: sync relay + web app in one small, distroless image.
+#
+#   docker build -t fashionablyquick .
+#
+# Stages: the WebAssembly core and the web app build once on the build machine; the server is
+# cross-compiled for each target platform (linux/amd64, linux/arm64); the final image is
+# distroless (no shell, no package manager) and runs as uid 1000, which also matches the
+# 0.1.0 image's `node` user, so an existing `closet` volume stays readable.
 
-FROM node:24-bookworm-slim AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build && npm prune --omit=dev
+ARG RUST_VERSION=1
+ARG WASM_BINDGEN_VERSION=0.2.130
 
-FROM node:24-bookworm-slim
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data IMAGE_PYTHON=/opt/images/bin/python OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY --from=cloud-tools /usr/local/bin/rclone /usr/local/bin/rclone
-WORKDIR /app
-COPY workers/images/requirements.txt /tmp/image-requirements.txt
-RUN python3 -m venv /opt/images && /opt/images/bin/pip install --no-cache-dir -r /tmp/image-requirements.txt
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY apps/api ./apps/api
-COPY packages ./packages
-COPY workers ./workers
-COPY scripts ./scripts
-COPY package.json ./
-RUN DATA_DIR=/opt/image-assets python3 scripts/download-model.py
-ENV IMAGE_MODEL=/opt/image-assets/models/u2netp.onnx
-RUN mkdir /data && chown node:node /data
-USER node
+# ---- WebAssembly core (platform independent) ----
+FROM --platform=$BUILDPLATFORM rust:${RUST_VERSION}-slim-bookworm AS wasm
+ARG WASM_BINDGEN_VERSION
+RUN apt-get update && apt-get install -y --no-install-recommends clang && rm -rf /var/lib/apt/lists/* \
+ && rustup target add wasm32-unknown-unknown \
+ && cargo install --locked wasm-bindgen-cli --version ${WASM_BINDGEN_VERSION}
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY server ./server
+COPY i18n ./i18n
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo build --locked -p fq-wasm --profile wasm --target wasm32-unknown-unknown \
+ && wasm-bindgen --target web --out-dir /pkg --out-name fq target/wasm32-unknown-unknown/wasm/fq_wasm.wasm
+
+# ---- Web app (platform independent) ----
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web ./
+COPY --from=wasm /pkg ./src/core/pkg
+# Fetches the background-removal model and checks its pinned SHA-256.
+RUN node scripts/prepare-assets.mjs && npm run build
+
+# ---- Server, cross-compiled for the target platform ----
+FROM --platform=$BUILDPLATFORM rust:${RUST_VERSION}-slim-bookworm AS server
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) echo x86_64-unknown-linux-gnu > /target; gcc=gcc-x86-64-linux-gnu; libc=libc6-dev-amd64-cross ;; \
+      arm64) echo aarch64-unknown-linux-gnu > /target; gcc=gcc-aarch64-linux-gnu; libc=libc6-dev-arm64-cross ;; \
+      *) echo "unsupported architecture $TARGETARCH" && exit 1 ;; \
+    esac \
+ && apt-get update && apt-get install -y --no-install-recommends $gcc $libc && rm -rf /var/lib/apt/lists/* \
+ && rustup target add "$(cat /target)"
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY server ./server
+COPY i18n ./i18n
+ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
+    CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+    CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo build --locked --release -p fq-server --target "$(cat /target)" \
+ && cp "target/$(cat /target)/release/fashionablyquick-server" /fashionablyquick-server \
+ && mkdir /empty-data
+
+# ---- Runtime ----
+FROM gcr.io/distroless/cc-debian12
+LABEL org.opencontainers.image.title="FashionablyQuick" \
+      org.opencontainers.image.description="Private wardrobe app: end-to-end encrypted sync relay and web app" \
+      org.opencontainers.image.source="https://github.com/Lin8x/FashionablyQuick" \
+      org.opencontainers.image.licenses="Apache-2.0"
+COPY --from=server /fashionablyquick-server /app/fashionablyquick-server
+COPY --from=web /web/dist /app/web
+# An empty /data owned by uid 1000, so a new named volume starts out writable.
+COPY --from=server --chown=1000:1000 /empty-data /data
+ENV HOST=0.0.0.0 PORT=3000 DATA_DIR=/data WEB_DIR=/app/web
+USER 1000:1000
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s CMD node -e "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node","--max-old-space-size=160","apps/api/server.js"]
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/app/fashionablyquick-server", "healthcheck"]
+ENTRYPOINT ["/app/fashionablyquick-server"]

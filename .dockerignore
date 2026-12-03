@@ -1,24 +1,21 @@
-node_modules
-dist
-data
-.git
-.env
-*.sqlite*
-models
-.venv
-
-# Operator deployment credentials and backups
-deploy/server.env
-*.env.local
-backups/
-
-*.env
-.env.*
-!.env.example
-
-# Local tools and credential directories are never image source
-.aws
-.codex
-.agents
-.ssh
+# Only what the image build needs.
+**
+!Cargo.toml
+!Cargo.lock
+!crates/**
+!server/**
+!i18n/**
+!web/**
+web/node_modules
+web/dist
+web/build
+web/src/core/pkg
+web/public/models
+web/tests/e2e/artifacts
+crates/fq-core/tests/fixtures/legacy-volume
+# Never: real data, credentials, backups, models
+**/.env
+**/*.env
+**/*.sqlite*
 **/rclone.conf
+**/backups

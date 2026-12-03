@@ -1,0 +1,23 @@
+# TrueNAS SCALE (24.10 or later): Apps → Discover Apps → ⋮ → Install via YAML, and paste this.
+# Create the dataset first and give it to uid/gid 1000 (Datasets → Permissions).
+services:
+  fashionablyquick:
+    image: ghcr.io/lin8x/fashionablyquick:latest
+    init: true
+    ports:
+      - "3000:3000"
+    environment:
+      DEPLOYMENT_MODE: local
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: change-this-operator-password
+    volumes:
+      - /mnt/tank/apps/fashionablyquick:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 900000000
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
