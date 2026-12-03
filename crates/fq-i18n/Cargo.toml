@@ -16,3 +16,6 @@ fluent-syntax.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+fq-core = { path = "../fq-core", default-features = false }

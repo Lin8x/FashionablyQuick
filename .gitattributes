@@ -3,3 +3,4 @@
 *.png binary
 *.jpg binary
 *.onnx binary
+crates/fq-core/tests/vectors/generation-0.1.0.json linguist-generated=true -diff

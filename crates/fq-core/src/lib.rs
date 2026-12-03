@@ -4,6 +4,7 @@
 //! encrypted storage, outfit generation, sync and crypto, so the rules exist in one place.
 
 pub mod crypto;
+pub mod domain;
 pub mod keystore;
 
 /// Reverse-DNS application ID used by every platform build.

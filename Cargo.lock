@@ -640,6 +640,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "unicode-normalization",
+ "uuid",
  "x-wing",
  "zeroize",
  "zxcvbn",
@@ -651,6 +652,7 @@ version = "0.2.0-dev"
 dependencies = [
  "fluent-bundle",
  "fluent-syntax",
+ "fq-core",
  "unic-langid",
 ]
 
@@ -1659,6 +1661,7 @@ version = "1.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ef6dac1e96601b4fb3acccccff2139741fcb757cb9a36089bf5be91cfb285ce"
 dependencies = [
+ "getrandom",
  "js-sys",
  "serde_core",
  "wasm-bindgen",

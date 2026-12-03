@@ -237,6 +237,53 @@ mod tests {
         assert_eq!(Catalog::new("en").get("no-such-message"), "no-such-message");
     }
 
+    /// Every ID the core can hand to an app has an English message.
+    #[test]
+    fn every_core_message_id_has_english_text() {
+        use fq_core::domain::{
+            CATEGORIES, STYLES, VALIDATION_CODES, cohesion::COHESION_LEVELS, generate,
+        };
+        let en = Catalog::new("en");
+        let mut ids: Vec<String> = Vec::new();
+        ids.extend(CATEGORIES.iter().map(|c| format!("category-{}", c.id)));
+        ids.extend(STYLES.iter().map(|s| format!("style-{}", s.to_lowercase())));
+        for l in COHESION_LEVELS {
+            ids.push(format!("cohesion-{}", l.key));
+            ids.push(format!("cohesion-{}-description", l.key));
+        }
+        ids.extend(
+            [
+                "automatic",
+                "tonal",
+                "analogous",
+                "complementary",
+                "triadic",
+            ]
+            .map(|h| format!("harmony-{h}")),
+        );
+        ids.extend(
+            generate::SHORTFALLS
+                .iter()
+                .map(|m| generate::shortfall_message_id(m)),
+        );
+        ids.extend(
+            generate::GenerationError::all()
+                .iter()
+                .map(|e| e.message_id().to_string()),
+        );
+        ids.extend(
+            [generate::Notice::NoMatch, generate::Notice::ClosestMatch]
+                .map(|n| n.message_id().to_string()),
+        );
+        ids.extend(
+            VALIDATION_CODES
+                .iter()
+                .map(|c| format!("validation-{}", c.replace('_', "-"))),
+        );
+        let missing: Vec<_> = ids.iter().filter(|id| !en.has(id)).collect();
+        assert!(missing.is_empty(), "missing English messages: {missing:?}");
+    }
+
     #[test]
     fn catalog_is_send_and_sync() {
         fn check<T: Send + Sync>() {}
