@@ -95,7 +95,7 @@ jobs:
       - name: Translation catalog check (every string in web.ftl, no hard-coded text)
         working-directory: web
         run: npm test
-      - name: End-to-end test in Chrome (two devices, a friend's share, relay, pairing)
+      - name: End-to-end and accessibility test in Chrome (two devices, a friend's share, push, axe on every screen and theme)
         working-directory: web
         env:
           CHROME_PATH: /usr/bin/google-chrome

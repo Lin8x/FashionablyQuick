@@ -1779,6 +1779,15 @@ hr {
   --on-accent: #000;
   --selected: #0a84ff25;
 }
+/* Accent text on the dark theme's lighter surfaces needs a lighter blue (WCAG AA 4.5:1). */
+:root[data-theme="dark"] {
+  --accent: #4da3ff;
+}
+/* White text on the midnight and forest accent fills (black falls under 4.5:1). */
+:root[data-theme="midnight"],
+:root[data-theme="forest"] {
+  --on-accent: #fff;
+}
 .layer-controls {
   display: flex;
   flex-direction: column;

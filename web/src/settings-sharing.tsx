@@ -36,7 +36,7 @@ function SharedCloset({ id, name, onClose }: { id: string; name: string; onClose
               const photo = snap.photos.find((p: any) => p.itemId === i.id && p.variant === "cutout") || snap.photos.find((p: any) => p.itemId === i.id);
               return (
                 <li key={i.id}>
-                  {photo ? <SharedPhoto shareId={id} photoId={photo.id} alt={i.name} /> : <span className="swatch" style={{ background: i.color }} aria-hidden="true" />}
+                  {photo ? <SharedPhoto shareId={id} photoId={photo.id} alt="" /> : <span className="swatch" style={{ background: i.color }} aria-hidden="true" />}
                   <span>{i.name}</span>
                 </li>
               );

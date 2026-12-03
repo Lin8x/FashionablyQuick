@@ -60,12 +60,12 @@ async function upload(target: Target, name: string, bytes: Uint8Array) {
 async function testTarget(target: Target) {
   try {
     await upload(target, `fashionablyquick-connection-test-${Date.now()}.txt`, new TextEncoder().encode("FashionablyQuick connection test. You can delete this file.\n"));
-    return "Connected: a small test file was written.";
+    return t("backups-test-connected");
   } catch (e) {
     const m = (e as Error).message;
     return m.startsWith(t("backups-storage-answered-prefix"))
       ? m
-      : "Couldn't reach it from this browser. The storage must allow this site (CORS) and use HTTPS. " + m;
+      : t("backups-test-unreachable", { error: m });
   }
 }
 

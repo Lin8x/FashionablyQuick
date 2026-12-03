@@ -664,3 +664,7 @@ push-off = Notifications are off.
 push-blocked = Notifications are blocked for this site in your browser's settings.
 push-unsupported = This browser can't receive notifications for web apps. On iPhone and iPad, add the app to your Home Screen first.
 push-server-off = Your server has notifications turned off.
+
+## Backup storage test
+backups-test-connected = Connected: a small test file was written.
+backups-test-unreachable = Couldn't reach it from this browser. The storage must allow this site (CORS) and use HTTPS. { $error }

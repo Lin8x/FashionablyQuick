@@ -104,7 +104,7 @@ export function Start({ onReady }: { onReady: () => void }) {
   );
 
   return (
-    <div className="auth-page">
+    <main className="auth-page">
       <section className="auth-card" aria-labelledby="start-title">
         <span className="brand-mark large">
           <Shirt size={30} />
@@ -225,7 +225,7 @@ export function Start({ onReady }: { onReady: () => void }) {
           </div>
         )}
       </section>
-    </div>
+    </main>
   );
 }
 
