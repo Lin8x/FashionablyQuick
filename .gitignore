@@ -1,24 +1,41 @@
+# Build output
+/target/
+/release/
+/dist/
 node_modules/
-dist/
-data/
+
+# Local data and credentials: never commit
+/data/
 .env
-*.sqlite*
-__pycache__/
-.venv/
-models/
-
-# Operator deployment credentials and backups
-deploy/server.env
-*.env.local
-backups/
-
 *.env
 .env.*
 !.env.example
-
-# Local tool state and cloud credentials
+*.sqlite
+*.sqlite-*
+*.db
+backups/
+**/rclone.conf
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
 .aws/
+.ssh/
+.gnupg/
+models/
+
+# Editors and tools
+.DS_Store
+.idea/
+.vscode/
+*.swp
 .codex/
 .agents/
-.ssh/
-**/rclone.conf
+
+# 0.1.0 app (Node server, Python image worker) until phase 2 replaces it
+__pycache__/
+.venv/
+deploy/server.env
+*.env.local

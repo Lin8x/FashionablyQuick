@@ -1,58 +1,32 @@
-# FashionablyQuick — agent contract
+# FashionablyQuick: agent notes
 
-## Purpose and source of truth
+FashionablyQuick is being rebuilt as a local-first wardrobe and cosmetics app. Read
+[README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [scripts/README.md](scripts/README.md)
+first.
 
-Build a lightweight, attractive wardrobe/cosmetics **tool** that runs locally or on a web server with Docker. People catalogue what they own, compose outfits and choose what to wear. Privacy, local ownership, straightforward recovery and honest automation matter more than promotional presentation. This is an early implementation; do not describe the whole target roadmap as complete.
+## Where things are
 
-Read [docs/README.md](docs/README.md), [STATUS.md](docs/STATUS.md), [UX.md](docs/UX.md) and documents relevant to your change. Current source/OpenAPI and current operating guides take precedence over historic notes. [HISTORY.md](docs/HISTORY.md) is historical only. Keep docs synchronized, consolidating contradictions instead of appending endless superseding paragraphs.
+- `crates/fq-core`: the shared Rust core. All product rules (taxonomy, cohesion and palette
+  scoring, bounded outfit search, strict versus closest-match generation), storage, sync and
+  crypto go here, not into an app.
+- `crates/fq-i18n` and `i18n/en/*.ftl`: every user-facing string, by message ID. English only.
+- `scripts/`: one script per task. `scripts/release-assets.sh` is the single list of release file
+  names; never change a name once released.
+- The unreleased 0.1.0 Node server app is still in this tree while it is ported: `apps/`,
+  `packages/contracts/`, `workers/`, `tests/*.test.js`, `deploy/`, `Dockerfile`, `compose.yaml`,
+  `package.json` and most of `docs/`. Its full contract (UX rules, generation semantics, data
+  rules) is the `AGENTS.md` at tag `v0.1.0-legacy`; the `legacy` branch is the frozen snapshot.
+  Port the product rules into `fq-core`; don't copy the server-centric architecture. Remove each
+  0.1.0 part once its replacement lands.
 
-## Current architecture and resource target
+## Rules
 
-- Static React/Vite browser client; Fastify/Node 24 ESM API, built-in SQLite, filesystem media and a bounded local Python/ONNX CPU worker. The default is a multi-user, local-first server. Local data resides on the application host, not automatically on the visitor's phone. Browser storage is not the durable closet.
-- Docker Compose persists `/data` and supports restart/upgrade without loss. One application instance per data volume; no Swarm/replicated SQLite claims. Model assets are checksum-pinned and bundled during Docker build. Native installs may lack the worker/model; manual inventory must remain useful.
-- Prefer combined app-container runtime below 1 GB. Current cap/target: 900,000,000 bytes, including peak photo processing, no extra swap allowance. This is **not a measured guarantee**. Browser, proxy, Docker daemon, image/build and maintenance-helper memory are separate. Record actual measurements before claiming success.
-- Prefer small maintainable dependencies; bound queues, upload sizes, image dimensions, provider responses, retries and generation search work. Heavy inference must not block API requests.
-
-## Inventory, image and data requirements
-
-- Clothing, footwear, accessories and cosmetics of all kinds are supported. Name is required; tags, brand, size, measured dimensions, material and corrected colors are optional. Do not infer real-world garment dimensions from an uncalibrated photo, or claim reliable brand/fabric recognition.
-- Photograph one item in one or more views. Background removal is on by default and manually disabled per item. Always retain normalized originals and separate cutout derivatives. Turning removal off restores the original immediately in the editor and after saving. Show pending/failure honestly and never overwrite later user edits asynchronously.
-- Repick primary/secondary colors analyzes **isolated RGBA foreground**, independent of display opt-out. Never treat an opaque photo's background as garment color. Queue a palette-only mask if needed. Ignore transparent/edge samples, merge perceptually similar shades, and require prominence/distinctness before selecting a secondary. Single-color pieces can have no secondary. Results remain editable draft suggestions until saved; preserve manual edits during analysis. Shared palette code is `apps/api/palette.js`.
-- Persist immutable owner IDs, revisions, inventory metadata, photos, outfits, profile and wear history. Keep media/database writes recoverable. Validate schemas and migrations; do not silently lose records on conflicts or restore.
-- Settings → Data exports bounded JSON v0 collections, previews merge restore and previews/typed-confirms selected/all item deletion. Destructive tests use **disposable data** only. Delete requires a fresh revision-bound preview; disclose affected outfits/history/backup retention. Full installation recovery uses a stopped-volume backup, not JSON collection export.
-- Settings → Backups supports owned-only gzip downloads/staging plus administrator in-app S3/Drive/OneDrive setup, up to 12 named destinations, manual uploads and bounded cloud import via the same scoped restore validator/preview/merge confirmation. Latest checked file uses provider modification time with ties and unknown/unreachable caveats; do not claim content freshness from it. BACKUP_CLOUD_JSON overrides app config, is labeled Docker-managed/read-only, and never exposes secrets. Setup changes require fresh administrator proof; delegated managers cannot configure installation destinations. Drive/OneDrive use imported OAuth tokens, not one-click OAuth. Config/tokens are mode-0600 under /data/cloud-backups, excluded from collection exports but included in full volume backups. Legacy external sidecar delivery remains unmonitored. No scheduled snapshots, crypt remotes, streaming archive or scoped API-token claim. See docs/BACKUPS.md.
-
-## Accounts and authorization
-
-- Fresh local admin comes from Docker environment with defaults `admin` / `fashion`. Bootstrap runs once; environment changes never overwrite an existing account. Preserve legacy owner/account/data migration.
-- Fresh `private-web` server bootstrap requires `ADMIN_PASSWORD` of 12–200 characters; preserve existing accounts even if current env credentials differ. Server origin must be the exact HTTPS origin without a trailing slash/path/query/credentials. Local mode remains loopback-only; never present it as a public/LAN HTTP configuration.
-- Username/password login supports optional verified TOTP, replay protection and one-use recovery codes. Username/password/security changes require appropriate reauthentication/session revocation. Users enroll their own authenticator; a six-digit code assigned by admin is not an enrollment.
-- Each account owns its clothing/outfits/profile/preferences/themes. Admins see all clothing/outfits with owner labels. Explicit whole/specific grants provide read-only access; outfit grants include minimum referenced-item/photo access. Profiles, credentials and MFA are not wardrobe-sharing data.
-- Delegated managers can manage only assigned non-admin accounts. They cannot delegate onward or manage admins. Device registration means browser sessions, not hardware trust/passkeys. Owners/authorized managers may revoke sessions. Password reset issuance/MFA removal require fresh actor proof; reset tokens are short-lived/single-use and preserve TOTP; MFA removal revokes target sessions.
-- All request-scoped storage authorization must remain authoritative for IDs, nested references, media/jobs, exports, generation, mutation and revocation. Background jobs have a system context but must not leak results across accounts. Never expose credentials/secrets in API responses, exports, logs or frontend bundles.
-
-## Outfit generation and previews
-
-- Generate only from available visible inventory. Save piece count, explicit layer counts, lower-half type, cosmetics flag, cohesion and palette preferences per account. Zero tops, multiple jackets/coats and one-pieces are valid requests. A pair of shoes counts once; cosmetics are separate; extra total pieces are accessories.
-- Strict by default: no outfit IDs if the selected constraints cannot be met. Explicit Allow closest match permits partial results with a persistent shortfall explanation. Availability, exclusions, avoided/expired products and contradictory locks remain hard. Do not invent a missing garment.
-- Outfit cohesion has five click/drag/keyboard stops: 0/25/50/75/100; Balanced 50 is the default. Specific style is a graded target, not always an exact-tag filter. Occasion/count/type retain strict semantics. Both style and color must meet the threshold. Missing metadata is uncertain, not fabricated certainty.
-- Palette directions: automatic, tonal, analogous, complementary, triadic, with optional anchor color. Neutrals support a palette. Approximate traditional hue relationships, secondary accents and editorial style neighborhoods are documented in RECOMMENDATIONS.md; they are not universal fashion scores. Never infer skin tone or prescribe colors from body photos.
-- Search is seeded/deterministic and bounded: 200 candidates/slot, 24 expansions/state, 12 retained states, 5,000 expanded compositions. A bounded failure is not proof that every closet combination is impossible. Preserve locks and report algorithm version, shortfalls and bounded-search context.
-- Preview uses an illustrative layered silhouette, not photographic try-on, accurate fit or drape. Optional body measurements are reference data; closet/generation work without them. Cosmetics do not occupy garment slots, and cosmetic compatibility does not imply medical/allergy safety.
-
-## UI/UX contract
-
-- Compact workspace, no marketing hero/slogans/repeated onboarding. Empty-state creation guidance only when that collection is empty. Existing collections open to working search/list/actions. Black default, regular Dark/Midnight/Forest/Light, optional accents per theme; themes are account-scoped. Admin installation/login appearance is configured **only in Settings → Appearance**.
-- Navigation: Closet, Today, Outfits, Inspiration, Settings; Management appears only to admins/delegated managers of another account. Self-management alone is insufficient. Remove Management when permission is revoked. Section URLs/focus/mobile navigation must remain keyboard usable; native named dialogs restore focus.
-- Today keeps Generate reachable early, visible cohesion/total count, quick layer presets, explicit advanced-layer summaries and persistent errors/shortfalls. Keep every advanced parameter available. Changing criteria clears old candidate results.
-- Closet/item forms keep optional style/custom tags visible. Shared records open as honest view-only screens and must not offer invalid edit/favorite/delete/save controls. Outfit lists and composition pickers are searchable; show ownership/missing/unavailable states. Do not silently mutate saved compositions.
-- Settings has Appearance, Account, Data, Backups and Measurements. Management has Users & devices, Sharing, Management access and Add user; managers see only authorized sections. Use keyboard-operable section tabs and searchable/paginated account controls with explicit action targets.
-- Inspiration (formerly Ideas) has visible optional style/material/fit/season tags, custom tags, removals/clear/reset and category/free-text browsing. Show all built-in style options; no folded/clipped tag picker. Tags are 0–10 strings up to 40 characters; no tag is mandatory. Secondary occasion/color/provider controls may be disclosed. Preserve `/ideas/search` API compatibility.
-- Inspiration requests external images only after explicit Explore. Send only the submitted query/filters, never inventory/photos/measurements/account identifiers. Bound responses/time/concurrency/rate; validate URLs and retain source/creator/license attribution. Pinterest is an external link, not a scraper/integration. Show provider failure/empty states honestly. Core closet/Today work without internet.
-- Accessible visible labels/focus, keyboard alternatives, touch targets, inline async/error feedback, 320px layout and reduced motion. Preserve confirmation/revision rules for destructive data operations. Save failures must retain edits; do not claim durable draft recovery across reloads until implemented.
-
-## Deployment and definition of done
-
-Use [DEPLOYMENT.md](docs/DEPLOYMENT.md) for Docker CLI, complete server Compose and Portainer Standalone paths. Provider field/scope guides are in docs/BACKUP_PROVIDERS.md. Docker pins rclone 1.76.0. The manual-only GitHub image workflow builds linux/amd64 to the owner GHCR namespace; never claim a published image before an actual successful run. Portainer Git can load deploy/portainer.stack.yaml with a real APP_IMAGE; source alone is not a registry image. Portainer Web editor uses a prebuilt image on the target endpoint, explicit env interpolation and existing named volume/proxy network. Do not invent a published image or assume `build: .` sources exist in the editor. Default server exposure is through HTTPS proxy; do not publish app port 3000 publicly. Keep real `.env` files, databases, backups, photos, credentials and models out of source/build context.
-
-Run appropriate API/model/build checks, validate manifests without claiming deployment, review affected browser workflows/responsiveness and update current docs/OpenAPI. Actual Docker/Portainer execution and peak RAM remain unverified unless measured on the host. Preserve real user data/accounts while developing. Record material remaining limitations and audit evidence in STATUS/UX_REVIEW rather than presenting a mock as complete.
+- App ID `io.github.lin8x.fashionablyquick`. First release 0.2.0; iOS ships in 0.3.0.
+- Local-first, no account; sync and friend shares end-to-end encrypted. The server operator role
+  manages invites, quotas, devices and updates and cannot read closets.
+- Photos never leave the device for processing. Inspiration search runs only on an explicit tap
+  and sends only the typed query and filters.
+- Conventional Commits, signed. Don't merge, generate release or signing keys, publish images, or
+  submit to any store without the maintainer's explicit go-ahead.
+- Keep secrets, real data, databases, backups and models out of the repository.
+- Don't describe planned work as done. Docs say what exists today.

@@ -1,0 +1,15 @@
+name: An idea
+description: A feature or change you'd like.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for?
+      description: The situation it helps with, such as packing for a trip or planning a week of outfits.

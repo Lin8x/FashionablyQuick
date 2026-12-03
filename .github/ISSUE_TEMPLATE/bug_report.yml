@@ -1,0 +1,36 @@
+name: Something isn't working
+description: A bug, a crash, or something that behaves unexpectedly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For security problems, please use [private reporting](https://github.com/Lin8x/FashionablyQuick/security/advisories/new) instead.
+        Please don't attach photos of your closet or of people unless you're happy for them to be public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. Open Today
+        2. Set the piece count to 5 and tap Generate
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: Platform and how you installed it
+      placeholder: "Windows 11, installer (.exe)  /  Docker on Unraid  /  Android, Obtainium  /  iPhone, AltStore"
