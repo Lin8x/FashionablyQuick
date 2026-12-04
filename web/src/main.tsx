@@ -1,6 +1,7 @@
 import { t } from "./i18n";
 import { BackupSettings, runScheduledBackup } from "./backups";
 import { startUpdateChecks } from "./native";
+import { LockSettings } from "./settings-lock";
 import { SectionTabs } from "./tabs";
 import { LayerControls, defaultPlan } from "./layers";
 import { Inspiration } from "./ideas";
@@ -1267,6 +1268,7 @@ function SettingsPanel({
         )}
         {tab === "data" && (
           <div>
+            <LockSettings notify={notify} />
             <section className="settings-card">
               <span className="eyebrow"></span>
               <h2>{t("main-export-restore")}</h2>

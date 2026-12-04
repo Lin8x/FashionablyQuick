@@ -5,7 +5,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { native } from "./core/client";
 import { t } from "./i18n";
 
-export type Install = { kind: string; selfUpdate: boolean; command: string | null; version: string };
+export type Install = { kind: string; selfUpdate: boolean; command: string | null; version: string; handOff: string | null };
 export type Available = { version: string; prerelease: boolean; url: string; notes: string };
 export type UpdatePrefs = { channel: "stable" | "beta"; auto: "notify" | "off"; last?: string; seen?: string };
 
@@ -22,6 +22,7 @@ export async function checkNative(): Promise<Available | null> {
   return found;
 }
 
+export const openApp = (pkg: string) => invoke("open_app", { package: pkg });
 export const installNative = (version: string) => invoke<string>("update_install", { version });
 
 export async function notify(title: string, body: string) {

@@ -336,8 +336,10 @@ export async function fingerprintOf(publicB64: string): Promise<string> {
 
 /** Whether this browser could receive Web Push at all. */
 export function pushSupported() {
-  // The native apps notify through the operating system instead (no service worker there).
-  return !native && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Android: UnifiedPush through the person's distributor. Desktop apps have no push channel
+  // (they sync while open). Browsers: Web Push.
+  if (native) return /Android/.test(navigator.userAgent);
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
 function urlB64(s: string) {
@@ -349,6 +351,19 @@ function urlB64(s: string) {
 export async function enablePush() {
   const s = syncState();
   if (!pushSupported()) throw new Error(t("push-unsupported"));
+  if (native) {
+    const { isPermissionGranted, requestPermission } = await import("@tauri-apps/plugin-notification");
+    if (!(await isPermissionGranted()) && (await requestPermission()) !== "granted") throw new Error(t("push-blocked"));
+    const { invoke } = await import("@tauri-apps/api/core");
+    const endpoint = await invoke<string>("push_register").catch((e) => {
+      throw new Error(String(e).includes("no-distributor") ? t("push-no-distributor") : String(e));
+    });
+    await json(s.server, "/v1/push", { endpoint }, true, "PUT").catch((e) => {
+      throw new Error(`${(e as Error).message} ${t("push-host-hint", { host: new URL(endpoint).host })}`);
+    });
+    save({ push: true });
+    return;
+  }
   const info = await (await request(s.server, "/v1/info", {}, false)).json();
   if (!info.pushKey) throw new Error(t("push-server-off"));
   if ((await Notification.requestPermission()) !== "granted") throw new Error(t("push-blocked"));
@@ -372,6 +387,12 @@ function sameKey(a: ArrayBuffer | null, b: Uint8Array) {
 export async function disablePush() {
   const s = syncState();
   save({ push: false });
+  if (native) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("push_unregister").catch(() => {});
+    if (s.enabled) await request(s.server, "/v1/push", { method: "DELETE" }).catch(() => {});
+    return;
+  }
   const sub = await navigator.serviceWorker?.ready.then((r) => r.pushManager.getSubscription()).catch(() => null);
   await sub?.unsubscribe().catch(() => {});
   if (s.enabled) await request(s.server, "/v1/push", { method: "DELETE" }).catch(() => {});

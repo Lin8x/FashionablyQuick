@@ -117,28 +117,84 @@ pub fn write_file_0600(path: &Path, data: &[u8]) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
+/// The master key when it can be used without the person (no passphrase or biometric lock):
+/// for background work.
+pub fn unattended_key(dir: &Path) -> Result<Option<Vec<u8>>, String> {
+    if dir.join(SEALED).exists() {
+        return Ok(None);
+    }
+    #[cfg(target_os = "android")]
+    if crate::android::biometric_enabled() {
+        return Ok(None);
+    }
+    os::load()
+}
+
 /// `key_load`: the stored key.
+/// Async (off the UI thread): the Android check and Windows Hello / Touch ID show a prompt.
 #[tauri::command]
-pub fn key_load(app: tauri::AppHandle) -> Result<Stored, String> {
-    load_from(&data_dir(&app)?, os::load)
+pub async fn key_load(app: tauri::AppHandle) -> Result<Stored, String> {
+    let dir = data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        if !dir.join(SEALED).exists() && crate::unlock::required(&dir) {
+            crate::unlock::verify("Unlock your closet")?;
+        }
+        load_from(&dir, os::load)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Whether this device offers a fingerprint/face/system check for unlocking.
+#[tauri::command]
+pub fn biometric_available() -> bool {
+    #[cfg(target_os = "android")]
+    return crate::android::biometric_available();
+    #[cfg(not(target_os = "android"))]
+    crate::unlock::available()
 }
 
 /// `key_store`: keeps a raw key in the keystore (`sealed: false`) or a passphrase-sealed key in
 /// the file (`sealed: true`). Errors with `keystore-unavailable` when there's no keystore, so the
 /// UI can ask for a passphrase.
+///
+/// `biometric: true` (with a raw key) asks for a fingerprint, face or system check every time the
+/// key is used: on Android the key is wrapped by a Keystore key bound to that check; on Windows
+/// (Hello) and macOS (Touch ID or the login password) the app asks the system to verify the
+/// person before reading the key from the keystore.
 #[tauri::command]
-pub fn key_store(app: tauri::AppHandle, bytes: String, sealed: bool) -> Result<(), String> {
+pub async fn key_store(
+    app: tauri::AppHandle,
+    bytes: String,
+    sealed: bool,
+    biometric: Option<bool>,
+) -> Result<(), String> {
     let dir = data_dir(&app)?;
-    let b = B64.decode(bytes).map_err(|e| e.to_string())?;
-    if sealed {
-        write_sealed(&dir, &b)?;
-        os::delete();
-        Ok(())
-    } else {
+    let b = zeroize::Zeroizing::new(B64.decode(bytes).map_err(|e| e.to_string())?);
+    let biometric = biometric.unwrap_or(false) && !sealed;
+    tauri::async_runtime::spawn_blocking(move || {
+        if sealed {
+            write_sealed(&dir, &b)?;
+            os::delete();
+            crate::unlock::set_required(&dir, false);
+            return Ok(());
+        }
+        #[cfg(target_os = "android")]
+        if biometric {
+            crate::android::store_biometric(&b)?;
+            let _ = std::fs::remove_file(dir.join(SEALED));
+            return Ok(());
+        }
+        if biometric {
+            crate::unlock::verify("Use this to unlock your closet")?;
+        }
         os::store(&b).map_err(|e| format!("keystore-unavailable: {e}"))?;
         let _ = std::fs::remove_file(dir.join(SEALED));
+        crate::unlock::set_required(&dir, biometric);
         Ok(())
-    }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// `key_forget`: removes the key from both places.
@@ -146,6 +202,7 @@ pub fn key_store(app: tauri::AppHandle, bytes: String, sealed: bool) -> Result<(
 pub fn key_forget(app: tauri::AppHandle) -> Result<(), String> {
     let dir = data_dir(&app)?;
     os::delete();
+    crate::unlock::set_required(&dir, false);
     match std::fs::remove_file(dir.join(SEALED)) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),

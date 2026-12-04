@@ -20,9 +20,12 @@ use tauri::ipc::Response;
 
 #[cfg(target_os = "android")]
 pub mod android;
+pub mod backup_job;
 pub mod install;
 pub mod keys;
+pub mod mobile;
 pub mod sftp;
+pub mod unlock;
 pub mod update;
 
 /// The open closet, if any.
@@ -295,12 +298,22 @@ pub fn run() {
             keys::key_load,
             keys::key_store,
             keys::key_forget,
+            keys::biometric_available,
             install::install_info,
             update::update_check,
             update::update_install,
             update::release_fingerprint,
             sftp::sftp_test,
             sftp::sftp_put,
+            backup_job::backup_plan_set,
+            mobile::push_register,
+            mobile::push_unregister,
+            mobile::backup_schedule,
+            mobile::open_app,
+            mobile::debug_install_apk,
+            backup_job::backup_plan_clear,
+            backup_job::backup_auto_list,
+            backup_job::backup_auto_read,
             self_test_done
         ])
         .run(tauri::generate_context!())

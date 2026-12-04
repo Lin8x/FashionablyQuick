@@ -143,7 +143,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm xvfb zsync
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -155,6 +155,8 @@ jobs:
         shell: bash
         # MSI versions must be numeric: a pre-release like 0.2.0-dev is built as 0.2.0 there.
         run: |
+          # AppImages carry update information (zsync, from the latest GitHub release).
+          if [ "$RUNNER_OS" = Linux ]; then export LDAI_UPDATE_INFORMATION="gh-releases-zsync|Lin8x|FashionablyQuick|latest|FashionablyQuick-Linux-$(uname -m).AppImage.zsync"; fi
           v=$(sed -n 's/^version = "\([0-9.]*\).*"/\1/p' ../Cargo.toml | head -n1)
           npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} \
             --config "{\"bundle\":{\"windows\":{\"wix\":{\"version\":\"$v\"}}}}"

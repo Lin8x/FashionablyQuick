@@ -22,7 +22,38 @@ function b64(bytes: Uint8Array) {
   return btoa(s);
 }
 
-type Schedule = { every: "off" | "daily" | "weekly"; keep: number; last?: string; lastResult?: string; targets: string[] };
+type Schedule = {
+  every: "off" | "daily" | "weekly";
+  keep: number;
+  last?: string;
+  lastResult?: string;
+  targets: string[];
+  // Android: run with WorkManager while the app is closed, with these conditions.
+  background?: boolean;
+  wifiOnly?: boolean;
+  chargingOnly?: boolean;
+};
+
+const android = native && /Android/.test(navigator.userAgent);
+
+/** Android: hands the schedule (and its secrets, encrypted on the device) to WorkManager. */
+async function syncBackgroundPlan(s: Schedule) {
+  if (!android) return;
+  if (!s.background || s.every === "off") {
+    await invoke("backup_schedule", { hours: 0, wifiOnly: false, chargingOnly: false });
+    await invoke("backup_plan_clear");
+    return;
+  }
+  const all = (await loadSecret<Target[]>("targets")) || [];
+  const kek = await loadSecret<{ passphrase: string }>("recovery");
+  const plan = { every: s.every, keep: s.keep, passphrase: kek?.passphrase ?? null, targets: all.filter((x) => s.targets.includes(x.id)), last: 0, lastResult: "" };
+  try {
+    await invoke("backup_plan_set", { plan });
+  } catch (e) {
+    throw new Error(String(e).includes("background-needs-unlocked-key") ? t("backups-background-needs-unlocked") : String(e));
+  }
+  await invoke("backup_schedule", { hours: s.every === "daily" ? 24 : 168, wifiOnly: !!s.wifiOnly, chargingOnly: !!s.chargingOnly });
+}
 
 const SCHEDULE = "fashionablyquick.backupSchedule";
 const schedule = (): Schedule => ({ every: "weekly", keep: 7, targets: [], ...JSON.parse(localStorage.getItem(SCHEDULE) || "{}") });
@@ -100,6 +131,8 @@ export async function runScheduledBackup(force = false): Promise<string | null> 
   const s = schedule();
   if (!force) {
     if (s.every === "off") return null;
+    // Android's background job makes these; the app doesn't add its own on top.
+    if (android && s.background) return null;
     const due = s.last ? Date.parse(s.last) + (s.every === "daily" ? 864e5 : 7 * 864e5) : 0;
     if (Date.now() < due) return null;
   }
@@ -144,11 +177,16 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
   useEffect(() => {
     refresh();
   }, []);
+  const [auto, setAuto] = useState<[string, number][]>([]);
   const update = (s: Partial<Schedule>) => {
     const next = { ...sched, ...s };
     saveSchedule(next);
     setSched(next);
+    if (android) syncBackgroundPlan(next).catch((e) => setMsg((e as Error).message));
   };
+  useEffect(() => {
+    if (android) invoke<[string, number][]>("backup_auto_list").then(setAuto).catch(() => {});
+  }, []);
   const act = async (f: () => Promise<void>) => {
     setBusy(true);
     setMsg("");
@@ -240,6 +278,38 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
             {t("backups-keep-the-last")}<input type="number" min={1} max={60} value={sched.keep} onChange={(e) => update({ keep: Math.min(60, Math.max(1, Number(e.target.value) || 1)) })} />
           </label>
         </div>
+        {android && (
+          <fieldset className="share-choices">
+            <label className="check">
+              <input type="checkbox" checked={!!sched.background} onChange={(e) => update({ background: e.target.checked })} /> {t("backups-background")}
+            </label>
+            {sched.background && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={!!sched.wifiOnly} onChange={(e) => update({ wifiOnly: e.target.checked })} /> {t("backups-wifi-only")}
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={!!sched.chargingOnly} onChange={(e) => update({ chargingOnly: e.target.checked })} /> {t("backups-charging-only")}
+                </label>
+                <p className="hint">{t("backups-background-help")}</p>
+              </>
+            )}
+          </fieldset>
+        )}
+        {auto.length > 0 && (
+          <ul className="plain-list" aria-label={t("backups-background-made")}>
+            {auto.map(([name, size]) => (
+              <li key={name}>
+                <span>
+                  {name} <span className="muted">{t("about-x-mb", { value: (size / 1048576).toFixed(1) })}</span>
+                </span>
+                <button className="text-button" onClick={() => act(async () => download(new Uint8Array(await invoke<ArrayBuffer>("backup_auto_read", { name })), name))}>
+                  <Download size={14} /> {t("action-download")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="hint">{sched.last ? t("backups-last-x-x", { value: new Date(sched.last).toLocaleString(), lastResult: sched.lastResult ?? "" }) : t("backups-no-automatic-backup-yet")}</p>
         <button className="button secondary" disabled={busy} onClick={() => act(async () => setMsg((await runScheduledBackup(true)) || ""))}>
           {t("backups-back-up-now")}</button>

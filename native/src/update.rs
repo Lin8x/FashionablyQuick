@@ -9,7 +9,11 @@
 //!   the closet folder to `backups/before-<version>`, then installs:
 //!   - AppImage: replaces the file at `$APPIMAGE` (the old one is kept as `.previous`);
 //!   - Windows: runs the downloaded installer, then quits;
-//!   - macOS, portable and APK copies: opens the verified download for the person to finish.
+//!   - .deb and .rpm copies: `pkexec` (PolicyKit) runs apt-get, dnf, zypper or rpm on the
+//!     verified file after the administrator password;
+//!   - Android: hands the verified APK to the system installer (the person confirms there);
+//!     F-Droid and Obtainium copies are updated by those apps;
+//!   - macOS and portable copies: the verified download is saved for the person to open.
 //!
 //! Until the release key exists (it's made with the first release), [`RELEASE_KEY`] is empty and
 //! installing refuses: checking still works.
@@ -150,6 +154,8 @@ pub fn asset_name(kind: crate::install::Kind) -> Option<String> {
         }
         Kind::Portable => format!("FashionablyQuick-Linux-{linux}.tar.gz"),
         Kind::Apk => "FashionablyQuick.apk".into(),
+        Kind::Deb => format!("FashionablyQuick-Linux-{linux}.deb"),
+        Kind::Rpm => format!("FashionablyQuick-Linux-{linux}.rpm"),
         _ => return None,
     })
 }
@@ -227,8 +233,9 @@ pub async fn update_check(beta: bool) -> Result<Option<Available>, String> {
 #[tauri::command]
 pub async fn update_install(app: tauri::AppHandle, version: String) -> Result<String, String> {
     use tauri::Manager;
-    let kind = crate::install::current().kind;
-    if !crate::install::self_updates(kind) {
+    let install = crate::install::current();
+    let kind = install.kind;
+    if !install.self_update {
         return Err("This copy is updated by its package manager.".into());
     }
     if RELEASE_KEY.is_empty() {
@@ -275,6 +282,44 @@ pub async fn update_install(app: tauri::AppHandle, version: String) -> Result<St
                 .spawn()
                 .map_err(|e| e.to_string())?;
             app.exit(0);
+            Ok("installing".into())
+        }
+        crate::install::Kind::Deb | crate::install::Kind::Rpm => {
+            // PolicyKit asks for the administrator password, then the package manager installs
+            // the file that was just verified.
+            let file = path.display().to_string();
+            let have = |c: &str| {
+                std::env::var_os("PATH")
+                    .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(c).is_file()))
+            };
+            let args: Vec<&str> = if kind == crate::install::Kind::Deb {
+                vec!["apt-get", "install", "-y", &file]
+            } else if have("dnf") {
+                vec!["dnf", "install", "-y", &file]
+            } else if have("zypper") {
+                vec![
+                    "zypper",
+                    "--non-interactive",
+                    "install",
+                    "--allow-unsigned-rpm",
+                    &file,
+                ]
+            } else {
+                vec!["rpm", "-U", &file]
+            };
+            let status = std::process::Command::new("pkexec")
+                .args(&args)
+                .status()
+                .map_err(|e| e.to_string())?;
+            if status.success() {
+                Ok("restart".into())
+            } else {
+                Err("The update wasn't installed (the administrator prompt was cancelled or the package manager refused).".into())
+            }
+        }
+        #[cfg(target_os = "android")]
+        crate::install::Kind::Apk => {
+            crate::android::install_apk(&path)?;
             Ok("installing".into())
         }
         _ => Ok(path.display().to_string()),

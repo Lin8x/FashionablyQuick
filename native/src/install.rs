@@ -63,6 +63,8 @@ pub struct Install {
     pub command: Option<String>,
     /// The app's version.
     pub version: String,
+    /// The app that updates this one (F-Droid or Obtainium), to open from the app.
+    pub hand_off: Option<String>,
 }
 
 /// What detection looks at (an interface so tests can describe any system).
@@ -181,6 +183,21 @@ pub fn command(kind: Kind) -> Option<&'static str> {
     })
 }
 
+/// The installer package for a hand-off, if this copy came from one.
+pub fn hand_off(kind: Kind, installer: Option<&str>) -> Option<String> {
+    match kind {
+        Kind::Fdroid | Kind::Obtainium => installer.map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// Whether a PolicyKit prompt can install a verified .deb or .rpm (`pkexec` is present).
+pub fn pkexec_available() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("PATH")
+            .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("pkexec").is_file()))
+}
+
 /// Whether the app may replace itself.
 pub fn self_updates(kind: Kind) -> bool {
     matches!(
@@ -214,11 +231,14 @@ pub fn current() -> Install {
         exists: &exists,
         os: os_name(),
     });
+    let installer = env("FQ_INSTALLER");
     Install {
         kind,
-        self_update: self_updates(kind),
+        self_update: self_updates(kind)
+            || (matches!(kind, Kind::Deb | Kind::Rpm) && pkexec_available()),
         command: command(kind).map(str::to_owned),
         version: fq_core::VERSION.to_owned(),
+        hand_off: hand_off(kind, installer.as_deref()),
     }
 }
 

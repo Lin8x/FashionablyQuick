@@ -20,7 +20,7 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "io.github.lin8x.fashionablyquick"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
@@ -75,6 +75,12 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    // Fingerprint/face unlock bound to the keystore key (FqPlugin).
+    implementation("androidx.biometric:biometric:1.1.0")
+    // Scheduled backups with Wi-Fi and charging conditions (BackupWorker).
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
+    // Notifications through the person's UnifiedPush distributor (PushReceiver).
+    implementation("org.unifiedpush.android:connector:3.0.10")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

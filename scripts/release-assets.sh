@@ -17,9 +17,11 @@ expected_assets() {
     FashionablyQuick-Windows-x64-portable.zip \
     FashionablyQuick-Windows-arm64-setup.exe FashionablyQuick-Windows-arm64-portable.zip \
     FashionablyQuick-macOS.dmg FashionablyQuick-macOS.app.tar.gz \
-    FashionablyQuick-Linux-x86_64.AppImage FashionablyQuick-Linux-x86_64.deb \
+    FashionablyQuick-Linux-x86_64.AppImage FashionablyQuick-Linux-x86_64.AppImage.zsync \
+    FashionablyQuick-Linux-x86_64.deb \
     FashionablyQuick-Linux-x86_64.rpm FashionablyQuick-Linux-x86_64.tar.gz \
-    FashionablyQuick-Linux-aarch64.AppImage FashionablyQuick-Linux-aarch64.deb \
+    FashionablyQuick-Linux-aarch64.AppImage FashionablyQuick-Linux-aarch64.AppImage.zsync \
+    FashionablyQuick-Linux-aarch64.deb \
     FashionablyQuick-Linux-aarch64.rpm FashionablyQuick-Linux-aarch64.tar.gz \
     FashionablyQuick.apk \
     FashionablyQuick-Web.zip \

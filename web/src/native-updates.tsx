@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Copy, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { t } from "./i18n";
-import { checkNative, installInfo, installNative, releaseFingerprint, saveUpdatePrefs, updatePrefs, type Available, type Install } from "./native";
+import { checkNative, installInfo, installNative, openApp, releaseFingerprint, saveUpdatePrefs, updatePrefs, type Available, type Install } from "./native";
 
 export function NativeUpdates({ notify }: { notify: (s: string) => void }) {
   const [install, setInstall] = useState<Install | null>(null),
@@ -42,6 +42,14 @@ export function NativeUpdates({ notify }: { notify: (s: string) => void }) {
           </button>
         </>
       ) : null}
+      {install.handOff && (
+        <>
+          <p>{install.kind === "fdroid" ? t("native-updated-by-fdroid") : t("native-updated-by-obtainium")}</p>
+          <button className="button secondary" onClick={() => run(() => openApp(install.handOff!) as Promise<void>)}>
+            {install.kind === "fdroid" ? t("native-open-fdroid") : t("native-open-obtainium")}
+          </button>
+        </>
+      )}
       <label>
         {t("native-channel")}
         <select value={prefs.channel} onChange={(e) => set({ channel: e.target.value as "stable" | "beta" })}>
@@ -63,7 +71,7 @@ export function NativeUpdates({ notify }: { notify: (s: string) => void }) {
             onClick={() =>
               run(async () => {
                 const r = await installNative(found.version);
-                notify(r === "restart" ? t("native-installed-restart") : t("native-downloaded", { path: r }));
+                notify(r === "restart" ? t("native-installed-restart") : r === "installing" ? t("native-installer-opened") : t("native-downloaded", { path: r }));
               })
             }
           >

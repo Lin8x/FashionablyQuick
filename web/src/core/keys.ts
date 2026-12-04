@@ -22,6 +22,7 @@ type Stored = {
   iv?: Uint8Array;
   wrappingKey?: CryptoKey;
   native?: boolean;
+  biometric?: boolean;
   passphrase?: boolean;
   pending?: { sealed: number[]; public: number[]; fingerprint: string; device: string };
 };
@@ -53,16 +54,17 @@ export async function savedCloset(): Promise<Stored | undefined> {
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function store(master: Uint8Array, deviceName: string, passphrase?: string, pending?: Stored["pending"]) {
+async function store(master: Uint8Array, deviceName: string, passphrase?: string, pending?: Stored["pending"], biometric = false) {
   if (native) {
     const inner = passphrase ? await core<Uint8Array>("wrapMaster", master, passphrase) : master;
     try {
-      await invoke("key_store", { bytes: b64(inner), sealed: !!passphrase });
+      await invoke("key_store", { bytes: b64(inner), sealed: !!passphrase, biometric: biometric && !passphrase });
     } catch (e) {
       if (String(e).startsWith("keystore-unavailable")) throw new Error(t("keys-keystore-unavailable"));
+      if (String(e).includes("unlock-cancelled")) throw new Error(t("keys-unlock-cancelled"));
       throw e;
     }
-    await tx("readwrite", (s) => s.put({ name: CLOSET, deviceName, native: true, passphrase: !!passphrase, pending } satisfies Stored));
+    await tx("readwrite", (s) => s.put({ name: CLOSET, deviceName, native: true, passphrase: !!passphrase, biometric: biometric && !passphrase, pending } satisfies Stored));
     return;
   }
   const wrappingKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
@@ -85,7 +87,11 @@ export async function masterKey(passphrase?: string): Promise<Uint8Array> {
   const s = await savedCloset();
   if (!s) throw new Error(t("keys-there-s-no-closet-on"));
   if (s.native) {
-    const k = await invoke<{ kind: string; key?: string; sealed?: string }>("key_load");
+    const k = await invoke<{ kind: string; key?: string; sealed?: string }>("key_load").catch((e) => {
+      if (String(e).includes("unlock-cancelled")) throw new Error(t("keys-unlock-cancelled"));
+      if (String(e).includes("biometric-invalidated")) throw new Error(t("keys-biometric-invalidated"));
+      throw e;
+    });
     if (k.kind === "keystore") return unb64(k.key!);
     if (k.kind !== "passphrase") throw new Error(t("keys-there-s-no-closet-on"));
     if (!passphrase) throw new Error(t("keys-enter-your-passphrase"));
@@ -101,6 +107,17 @@ export async function masterKey(passphrase?: string): Promise<Uint8Array> {
 export async function setPassphrase(master: Uint8Array, passphrase?: string) {
   const s = await savedCloset();
   await store(master, s?.deviceName || "Browser", passphrase, s?.pending);
+}
+
+/** Native apps: turns the fingerprint / face / Windows Hello / Touch ID check on or off. */
+export async function setBiometric(master: Uint8Array, on: boolean) {
+  const s = await savedCloset();
+  await store(master, s?.deviceName || "Device", undefined, s?.pending, on);
+}
+
+/** Whether this device offers that check (native apps only). */
+export async function biometricAvailable(): Promise<boolean> {
+  return native ? invoke<boolean>("biometric_available").catch(() => false) : false;
 }
 
 export async function savePending(master: Uint8Array, pending: NonNullable<Stored["pending"]>, deviceName: string, passphrase?: string) {

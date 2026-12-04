@@ -702,3 +702,41 @@ backups-sftp-confirm-key = The server's key is { $key }. Check it matches your s
 backups-sftp-key-not-kept = The server's key wasn't kept, so backups won't be sent there.
 backups-sftp-connected = Connected: a small test file was written. Server key: { $key }
 backups-sftp = SFTP (SSH)
+
+## Device lock
+lock-title = Device lock
+lock-state-passphrase = This closet asks for its passphrase when it opens. Its key is sealed with the passphrase on this device.
+lock-state-biometric = This closet asks for your fingerprint, face or system unlock when it opens.
+lock-state-keystore = The closet's key is in this device's keystore and opens without asking.
+lock-state-browser = The closet's key is kept by this browser and opens without asking.
+lock-current-passphrase = Current passphrase
+lock-new-passphrase = New passphrase
+lock-new-passphrase-or-empty = New passphrase (leave empty to remove the passphrase)
+lock-repeat-passphrase = Repeat the new passphrase
+lock-set-passphrase = Use this passphrase
+lock-remove-passphrase = Remove the passphrase
+lock-passphrases-differ = The passphrases don't match.
+lock-passphrase-on = The passphrase lock is on.
+lock-passphrase-off = The passphrase lock is off.
+lock-biometric = Unlock with fingerprint, face, Windows Hello or Touch ID
+lock-biometric-on = Unlocking now asks for your fingerprint, face or system unlock.
+lock-biometric-off = Unlocking no longer asks.
+lock-biometric-help = On Android the key itself only works after the check. On Windows and macOS the app asks the system to check you before reading the key from the keystore; a passphrase protects the key more strongly there.
+keys-unlock-cancelled = Unlocking was cancelled.
+keys-biometric-invalidated = A fingerprint or face was added or removed, so the old unlock no longer works. Restore from a backup or pair this device again.
+push-no-distributor = Install a UnifiedPush distributor (for example ntfy) to get notifications on Android without Google services.
+push-host-hint = If your distributor runs on your own server, the server operator adds { $host } to PUSH_HOSTS.
+
+## Background backups (Android)
+backups-background = Back up in the background, even when the app is closed
+backups-wifi-only = Only on Wi-Fi
+backups-charging-only = Only while charging
+backups-background-help = Android runs these when its conditions allow, so the time varies. Backups go to the app's storage, SFTP, WebDAV and HTTP storage; S3 copies are sent when the app is open.
+backups-background-made = Backups made in the background
+backups-background-needs-unlocked = Background backups need a closet that opens without a passphrase or fingerprint, because nobody is there to unlock it. Turn off that lock, or back up while the app is open.
+action-download = Download
+native-updated-by-fdroid = F-Droid installed this copy and keeps it up to date.
+native-updated-by-obtainium = Obtainium installed this copy and keeps it up to date.
+native-open-fdroid = Open F-Droid
+native-open-obtainium = Open Obtainium
+native-installer-opened = The update was verified. Confirm it in the installer that opened.
