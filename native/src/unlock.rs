@@ -45,13 +45,13 @@ mod imp {
 
     pub fn available() -> bool {
         UserConsentVerifier::CheckAvailabilityAsync()
-            .and_then(|op| op.get())
+            .and_then(|op| op.join())
             .is_ok_and(|a| a == UserConsentVerifierAvailability::Available)
     }
 
     pub fn verify(reason: &str) -> Result<(), String> {
         let result = UserConsentVerifier::RequestVerificationAsync(&HSTRING::from(reason))
-            .and_then(|op| op.get())
+            .and_then(|op| op.join())
             .map_err(|e| format!("unlock-cancelled: {e}"))?;
         if result == UserConsentVerificationResult::Verified {
             Ok(())
