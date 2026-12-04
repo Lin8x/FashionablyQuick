@@ -23,8 +23,9 @@ for j in scoop/fashionablyquick.json obtainium/fashionablyquick.json; do
   python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$tmp/out/$j" || fail "$j isn't JSON"
 done
 # Every download URL in the manifests is a released file.
+released=$(expected_assets 0.3.0)
 grep -rhoE 'releases/download/v[^/]+/[A-Za-z0-9._-]+' "$tmp/out" | sed 's#.*/##' | sort -u | while read -r f; do
-  expected_assets 0.3.0 | grep -qx "$f" || fail "manifests download $f, which releases don't have"
+  grep -qx "$f" <<<"$released" || fail "manifests download $f, which releases don't have"
 done
 # A file that isn't in SHA256SUMS fails loudly.
 grep -v Linux-x86_64.deb "$tmp/SHA256SUMS" >"$tmp/short"
