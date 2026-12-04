@@ -21,6 +21,7 @@ automatically; submitting is a maintainer step after a release.
 | `chocolatey/` | Chocolatey package |
 | `fdroid/` | F-Droid metadata (F-Droid builds from source) |
 | `obtainium/` | Obtainium app configuration |
+| `altstore/` | AltStore source (a placeholder: the iPhone and iPad app ships in 0.3.0) |
 
 `tests/scripts/package-manifests.test.sh` renders them all with a fake checksum list and checks
 that nothing is left unfilled and every download they name is a released file.

@@ -1,0 +1,10 @@
+{
+  "name": "FashionablyQuick",
+  "identifier": "io.github.lin8x.fashionablyquick.source",
+  "subtitle": "Your closet and outfits, on your devices",
+  "description": "The FashionablyQuick iPhone and iPad app arrives with 0.3.0. This source has no apps until then.",
+  "website": "https://github.com/Lin8x/FashionablyQuick",
+  "tintColor": "#0A84FF",
+  "apps": [],
+  "news": []
+}

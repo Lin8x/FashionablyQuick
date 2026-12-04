@@ -7,7 +7,9 @@
 #
 # Run it on your own machine, on an up-to-date main with a clean tree: the tag is signed with your
 # git signing key. --dry runs every check and shows what would happen without changing anything.
-# The release workflow and keys arrive in phase 5; until then only --dry works.
+# The release keys come from scripts/keys.sh (run once by the maintainer); until they're published
+# only --dry works. The release workflow (.github/workflows/release.yml) builds, signs and
+# publishes everything when the tag arrives.
 . "$(dirname "$0")/_lib.sh"
 . scripts/release-assets.sh
 want=""; dry=0
@@ -40,9 +42,9 @@ git fetch --quiet --tags origin 2>/dev/null || problems+=("couldn't fetch origin
 [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main 2>/dev/null)" ]] || problems+=("main differs from origin/main")
 git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null && problems+=("tag $tag already exists")
 [[ -n "$(git config user.signingkey)" ]] || problems+=("no git signing key (git config user.signingkey)")
-[[ -f .github/workflows/release.yml ]] || problems+=("no release workflow yet (phase 5)")
-[[ -f docs/release-key.fingerprint ]] || problems+=("no release key published yet (phase 5)")
-grep -q '^## \[Unreleased\]' CHANGELOG.md || problems+=("CHANGELOG.md has no [Unreleased] section")
+[[ -f .github/workflows/release.yml ]] || problems+=("no release workflow (.github/workflows/release.yml)")
+[[ -s docs/release-key.fingerprint && -s docs/release-key.asc ]] || problems+=("no release key published yet: run ./scripts/keys.sh once")
+have git-cliff || problems+=("git-cliff is needed for the changelog (cargo install git-cliff)")
 have gh || problems+=("gh is needed to watch the release")
 if (( ${#problems[@]} )); then
   for p in "${problems[@]}"; do warn "$p"; done
@@ -55,10 +57,8 @@ expected_assets "$new" | sed 's/^/    /'
 if (( dry )); then ok "Dry run finished; nothing changed."; exit 0; fi
 
 ./scripts/version.sh "$new"
-if have git-cliff; then
-  run git-cliff --unreleased --tag "$tag" --prepend CHANGELOG.md
-fi
-awk -v h="## [$new] - $(date -u +%F)" '{ print } /^## \[Unreleased\]$/ && !done { print ""; print h; done = 1 }' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
+# The whole changelog, regenerated from the commits since the rebuild, with this release's heading.
+run git-cliff v0.1.0-legacy.. --tag "$tag" -o CHANGELOG.md
 git add Cargo.toml Cargo.lock CHANGELOG.md
 run git commit -S -m "chore(release): $tag"
 run git tag -s "$tag" -m "FashionablyQuick $new"

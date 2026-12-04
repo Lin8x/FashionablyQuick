@@ -4,9 +4,30 @@
 
 <p align="center">A private wardrobe and cosmetics app: catalogue what you own, compose outfits and choose what to wear.</p>
 
+<p align="center">
+  <a href="https://github.com/Lin8x/FashionablyQuick/actions/workflows/ci.yml"><img src="https://github.com/Lin8x/FashionablyQuick/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
+</p>
+
 > [!IMPORTANT]
-> FashionablyQuick 0.2.0 is in development and **nothing is released yet**: no downloads, store
-> listings or published container images. You can build and run it from this source today.
+> FashionablyQuick 0.2.0 is in development and **nothing is released yet**: the download links
+> below start working with the first release, and there are no store listings or published
+> container images. You can [build and run it from this source](#build-from-source) today.
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Screenshots](#screenshots)
+- [How it keeps your closet yours](#how-it-keeps-your-closet-yours)
+- [Download](#download)
+- [Run your own server](#run-your-own-server)
+- [Check a download](#check-a-download)
+- [Updates and backups](#updates-and-backups)
+- [Build from source](#build-from-source)
+- [Platforms](#platforms)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## What it does
 
@@ -17,6 +38,18 @@
   levels and palette directions. Strict by default; "allow closest match" explains any shortfall.
 - **Outfits** on a simple silhouette, **wear history**, optional **measurements**, and
   **Inspiration** from Wikimedia Commons and Openverse (only when you tap Explore).
+- **Friends.** Share chosen items or outfits read-only with a friend's devices.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/screen-closet-on-b.png" width="49%" alt="The closet with one item, a blue shirt with its background removed">
+  <img src="docs/images/screen-item.png" width="49%" alt="Editing an item: photo with the background removed, name, category and colors">
+</p>
+<p align="center">
+  <img src="docs/images/screen-start.png" width="49%" alt="The start screen: start a new closet, add this device, or start from a backup">
+  <img src="docs/images/screen-sync.png" width="49%" alt="Settings, Sync and devices: the server, devices and their fingerprints">
+</p>
 
 ## How it keeps your closet yours
 
@@ -25,35 +58,89 @@
   invited to). The server stores only ciphertext; its operator manages invites, quotas and
   devices but can't read closets. Removing a device replaces the closet's key.
 - **Read-only friend shares**, encrypted for your friend's devices, revocable.
-- **Encrypted backups** to a file, to the browser's private storage on a schedule, or to your own
-  WebDAV, HTTP or S3-compatible storage.
+- **Keys in your device's keystore** (Keychain, Credential Manager, Secret Service, Android
+  Keystore), with an optional passphrase or fingerprint/face lock.
+- **Encrypted backups** to a file, on a schedule, or to your own SFTP, WebDAV, HTTP or
+  S3-compatible storage.
+- **No tracking.** No analytics, ads or crash reporting. See [docs/privacy.md](docs/privacy.md).
 
 Details: [docs/encryption.md](docs/encryption.md). It hasn't been independently audited.
 
-## Run it
+## Download
 
-**Web app and sync server (Docker):**
+Every release has these files under the same names, so the links always give the newest
+release. How to install each, and what each package manager does: [docs/installing.md](docs/installing.md).
+
+<p align="center">
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick-Windows-x64-setup.exe"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a>
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick-macOS.dmg"><img src="docs/images/get-mac.svg" height="56" alt="Get it for Mac"></a>
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick-Linux-x86_64.AppImage"><img src="docs/images/get-appimage.svg" height="56" alt="Get the AppImage"></a>
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick.apk"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick-Linux-x86_64.deb"><img src="docs/images/get-deb.svg" height="48" alt="Debian and Ubuntu package"></a>
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick-Linux-x86_64.rpm"><img src="docs/images/get-rpm.svg" height="48" alt="Fedora and openSUSE package"></a>
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest/download/FashionablyQuick-Windows-x64.msi"><img src="docs/images/get-msi.svg" height="48" alt="Windows MSI"></a>
+  <a href="docs/self-hosting.md"><img src="docs/images/get-docker.svg" height="48" alt="Run the server with Docker"></a>
+  <a href="https://github.com/Lin8x/FashionablyQuick/releases/latest"><img src="docs/images/get-github.svg" height="48" alt="All files on GitHub Releases"></a>
+</p>
+
+| System | Files |
+| --- | --- |
+| Windows 10 and 11 | `FashionablyQuick-Windows-x64-setup.exe`, `-x64.msi`, `-arm64-setup.exe`, portable `-x64-portable.zip` and `-arm64-portable.zip` |
+| macOS 12 or newer | `FashionablyQuick-macOS.dmg` (Apple silicon and Intel) |
+| Linux | `FashionablyQuick-Linux-x86_64` and `-aarch64`: `.AppImage`, `.deb`, `.rpm`, `.tar.gz` |
+| Android 8.0 or newer | `FashionablyQuick.apk`, or F-Droid and Obtainium |
+| A browser | the web app from any FashionablyQuick server, installable and offline |
+
+Install scripts (per user, verified, `--uninstall`): `install.sh` for Linux and macOS,
+`install.ps1` for Windows. Package managers (Homebrew, winget, Scoop, Chocolatey, Flathub, Snap,
+AUR, COPR, Nix, F-Droid) list it once 0.2.0 is released and submitted.
+
+## Run your own server
+
+A server adds sync between your devices, the web app for your browsers, and an operator page for
+invites and storage. It never sees a closet in readable form.
 
 ```sh
 docker compose up -d --build
 ```
 
-Then open <http://localhost:3000>. For a server behind HTTPS, NAS templates, the operator page and
-moving from 0.1.0, see [docs/self-hosting.md](docs/self-hosting.md).
+Open <http://localhost:3000>. For HTTPS, NAS templates (Unraid, TrueNAS, CasaOS), Portainer,
+notifications, the opt-in **Update now** button and moving from 0.1.0, see
+[docs/self-hosting.md](docs/self-hosting.md).
 
-**From source:**
+## Check a download
+
+Releases come with `SHA256SUMS` signed by the FashionablyQuick release key
+(`docs/release-key.asc`, published with the first release), and the container image is signed
+with Sigstore cosign. The app checks its own updates; to check a file by hand:
 
 ```sh
-./scripts/setup.sh
-./scripts/build.sh web        # needs Node 24 and clang (or Docker)
-./scripts/dev.sh server       # http://127.0.0.1:3000
-./scripts/build.sh desktop    # the desktop app and this system's installers (Tauri)
+./scripts/verify.sh FashionablyQuick-macOS.dmg
 ```
 
-How to install the apps once they're released, and how each package manager updates them:
-[docs/installing.md](docs/installing.md).
+More in [docs/verify.md](docs/verify.md).
 
-## Where it's going
+## Updates and backups
+
+The apps know how they were installed: package-manager copies show the update command, others
+check once a day and install verified updates when you choose, backing your closet up first.
+See [docs/updating.md](docs/updating.md). Backups are encrypted and can go to a file, the device,
+or your own storage on a schedule: [docs/backups.md](docs/backups.md).
+
+## Build from source
+
+```sh
+./scripts/setup.sh            # checks and installs the toolchains
+./scripts/build.sh web        # the web app (needs Node 24 and clang, or Docker)
+./scripts/dev.sh server       # the server with the web app, at http://127.0.0.1:3000
+./scripts/build.sh desktop    # the desktop app and this system's installers (Tauri)
+./scripts/build.sh android    # the Android APK (needs the Android SDK and NDK)
+./scripts/check.sh            # everything CI checks
+```
+
+## Platforms
 
 | Platform | State |
 | --- | --- |
@@ -63,16 +150,30 @@ How to install the apps once they're released, and how each package manager upda
 | Android (Tauri) | Builds, in development; ships with 0.2.0 |
 | iPhone and iPad (SwiftUI) | Planned for 0.3.0 |
 
-Planned minimums: Windows 10, macOS 12, current Ubuntu LTS and Fedora, Android 8.0, iOS 17.
+Minimums: Windows 10, macOS 12, current Ubuntu LTS and Fedora, Android 8.0, iOS 17 (0.3.0).
 
 The unreleased 0.1.0 server app is frozen on the
 [`legacy`](https://github.com/Lin8x/FashionablyQuick/tree/legacy) branch (tag `v0.1.0-legacy`). Its
 closets move over through the server's one-time `/migrate` page or a JSON export.
 
-## Development
+## Documentation
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [scripts/README.md](scripts/README.md) and
-[docs/](docs/README.md).
+| Document | What it covers |
+| --- | --- |
+| [docs/installing.md](docs/installing.md) | Downloads, install scripts, package managers |
+| [docs/updating.md](docs/updating.md) | How each kind of install updates, channels, rollback |
+| [docs/backups.md](docs/backups.md) | Backups, schedules, storage targets, restoring |
+| [docs/verify.md](docs/verify.md) | Checking downloads and the container image |
+| [docs/privacy.md](docs/privacy.md) | What data goes where |
+| [docs/self-hosting.md](docs/self-hosting.md) | Running the server |
+| [docs/encryption.md](docs/encryption.md) | Algorithms, keys, formats, known gaps |
+| [docs/decisions.md](docs/decisions.md) | Design decisions and their reasons |
+| [docs/README.md](docs/README.md) | Everything else |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [scripts/README.md](scripts/README.md). Changes are
+Conventional Commits; [CHANGELOG.md](CHANGELOG.md) is generated from them.
 
 ## License
 

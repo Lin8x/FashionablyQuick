@@ -307,7 +307,10 @@ devices under randomized delivery).
   cut it off.
 - **The OS keystore test** runs only by hand (`cargo test -- --ignored` on a desktop session), not
   in CI. The Android Keystore path was tested on an Android 15 emulator (no StrongBox there), not
-  yet on a phone. Unlocking isn't tied to biometrics yet: the key is usable whenever the app runs.
+  yet on a phone. With the fingerprint/face lock on, Android only releases the key after the check (a Keystore key
+  requiring authentication); on Windows and macOS the lock is a system check (Windows Hello,
+  Touch ID) before the app reads the keystore item, which doesn't stop code running as the same
+  user from reading it.
 - **Backups are built in memory**, not streamed; very large photo collections need a lot of RAM.
 - **Field history isn't compacted**: every field version is kept so conflicts are computed
   exactly. Compaction needs knowing what every device has seen, which comes with the relay.

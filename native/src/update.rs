@@ -15,17 +15,23 @@
 //!     F-Droid and Obtainium copies are updated by those apps;
 //!   - macOS and portable copies: the verified download is saved for the person to open.
 //!
-//! Until the release key exists (it's made with the first release), [`RELEASE_KEY`] is empty and
+//! Until the release key exists (scripts/keys.sh makes it), [`release_key`] is empty and
 //! installing refuses: checking still works.
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-/// The release signing key (ASCII-armored OpenPGP public key). Empty until the first release.
-pub const RELEASE_KEY: &str = "";
-/// Its fingerprint, shown on the verification screen. Empty until the first release.
-pub const RELEASE_FINGERPRINT: &str = "";
+/// The release signing key (ASCII-armored OpenPGP public key), from docs/release-key.asc at build
+/// time (see build.rs). Empty until scripts/keys.sh has published it.
+pub const RELEASE_KEY_ESCAPED: &str = env!("FQ_RELEASE_KEY");
+/// Its fingerprint, shown on the verification screen. Empty until the key is published.
+pub const RELEASE_FINGERPRINT: &str = env!("FQ_RELEASE_FINGERPRINT");
+
+/// The release key with its line breaks back.
+pub fn release_key() -> String {
+    RELEASE_KEY_ESCAPED.replace("\\n", "\n")
+}
 /// Where releases are published.
 pub const RELEASES: &str =
     "https://api.github.com/repos/Lin8x/FashionablyQuick/releases?per_page=20";
@@ -238,7 +244,8 @@ pub async fn update_install(app: tauri::AppHandle, version: String) -> Result<St
     if !install.self_update {
         return Err("This copy is updated by its package manager.".into());
     }
-    if RELEASE_KEY.is_empty() {
+    let release_key = release_key();
+    if release_key.is_empty() {
         return Err(UpdateError::NoReleaseKey.to_string());
     }
     let name = asset_name(kind).ok_or("No download for this kind of install.")?;
@@ -253,7 +260,7 @@ pub async fn update_install(app: tauri::AppHandle, version: String) -> Result<St
     let file = get(&c, &format!("{base}/{name}"))
         .await
         .map_err(|e| e.to_string())?;
-    verify(RELEASE_KEY, &sums, &asc, &name, &file).map_err(|e| e.to_string())?;
+    verify(&release_key, &sums, &asc, &name, &file).map_err(|e| e.to_string())?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     backup_closets(&data, fq_core::VERSION)?;
     let downloads = data.join("updates");
@@ -364,10 +371,11 @@ mod tests {
             verify("", SUMS, ASC, NAME, FILE),
             Err(UpdateError::NoReleaseKey)
         );
-        assert_eq!(
-            RELEASE_KEY, "",
-            "the release key arrives with the first release"
-        );
+        // Until scripts/keys.sh publishes it, builds have no key; afterwards it must parse.
+        if !release_key().is_empty() {
+            use pgp::composed::{Deserializable, SignedPublicKey};
+            assert!(SignedPublicKey::from_string(&release_key()).is_ok());
+        }
     }
 
     #[test]

@@ -1,0 +1,416 @@
+name: Release
+
+# Publishes a release when ./scripts/release.sh pushes a signed tag vX.Y.Z (or vX.Y.Z-beta.N for
+# a pre-release). Builds every platform, gives each file its stable name
+# (scripts/release-assets.sh), signs SHA256SUMS with the release key (RELEASE_GPG_* secrets, from
+# scripts/keys.sh), publishes the container image with keyless cosign, and fills the package
+# manifests. Nothing here runs on ordinary pushes.
+#
+# Optional secrets, used when present: APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD,
+# APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID (macOS signing and
+# notarization); WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD (Windows signing);
+# HOMEBREW_TAP_TOKEN (updates Lin8x/homebrew-tap).
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check the tag and keys
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          tag="${GITHUB_REF_NAME}"; v="${tag#v}"
+          cargo_v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          [ "$v" = "$cargo_v" ] || { echo "::error::tag $tag but Cargo.toml says $cargo_v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          case "$v" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - name: The release key is published and the secrets exist
+        env:
+          HAS_GPG: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
+          HAS_ANDROID: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+        run: |
+          [ -s docs/release-key.asc ] && [ -s docs/release-key.fingerprint ] || { echo "::error::run scripts/keys.sh first"; exit 1; }
+          [ "$HAS_GPG" = true ] && [ "$HAS_ANDROID" = true ] || { echo "::error::signing secrets missing; run scripts/keys.sh"; exit 1; }
+
+  web:
+    name: Web app
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: ./scripts/build.sh web
+      - run: cd web/dist && zip -qr ../../FashionablyQuick-Web.zip .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: web/dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-web
+          path: FashionablyQuick-Web.zip
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    needs: [check, web]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: "deb,rpm,appimage", label: Linux-x86_64 }
+          - { name: Linux aarch64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, bundles: "deb,rpm,appimage", label: Linux-aarch64 }
+          - { name: macOS, os: macos-latest, target: universal-apple-darwin, bundles: "app,dmg", label: macOS }
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, bundles: "msi,nsis", label: Windows-x64 }
+          - { name: Windows arm64, os: windows-latest, target: aarch64-pc-windows-msvc, bundles: "nsis", label: Windows-arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target == 'universal-apple-darwin' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.target }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web/dist
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm zsync
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build and sign the app
+        working-directory: native
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then export LDAI_UPDATE_INFORMATION="gh-releases-zsync|Lin8x|FashionablyQuick|latest|FashionablyQuick-${{ matrix.label }}.AppImage.zsync"; fi
+          # Unset empty Apple variables so an unsigned build stays unsigned instead of failing.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do [ -n "${!v}" ] || unset "$v"; done
+          core=$(sed -n 's/^version = "\([0-9.]*\).*"/\1/p' ../Cargo.toml | head -n1)
+          npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} \
+            --config "{\"bundle\":{\"windows\":{\"wix\":{\"version\":\"$core\"}}}}"
+      - name: Sign Windows files
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_CERT == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP cert.pfx
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+          Get-ChildItem target/${{ matrix.target }}/release/bundle -Recurse -Include *.exe,*.msi | ForEach-Object {
+            & $signtool sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd sha256 /tr http://timestamp.digicert.com /td sha256 $_.FullName
+          }
+          Remove-Item $pfx
+      - name: Stable names and portable archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=target/${{ matrix.target }}/release; b=$out/bundle; L=${{ matrix.label }}; mkdir -p rel
+          case "${{ runner.os }}" in
+            Linux)
+              cp $b/deb/*.deb "rel/FashionablyQuick-$L.deb"
+              cp $b/rpm/*.rpm "rel/FashionablyQuick-$L.rpm"
+              cp $b/appimage/*.AppImage "rel/FashionablyQuick-$L.AppImage"
+              # The .zsync must describe the file under its released name.
+              (cd rel && zsyncmake -u "FashionablyQuick-$L.AppImage" -o "FashionablyQuick-$L.AppImage.zsync" "FashionablyQuick-$L.AppImage" >/dev/null)
+              mkdir FashionablyQuick && cp $out/fashionablyquick LICENSE NOTICE FashionablyQuick/ && touch FashionablyQuick/portable
+              tar czf "rel/FashionablyQuick-$L.tar.gz" FashionablyQuick
+              sha256sum $out/fashionablyquick | sed "s#  .*#  $L/fashionablyquick#" > rel/binary-$L.sha256 ;;
+            macOS)
+              cp $b/dmg/*.dmg rel/FashionablyQuick-macOS.dmg
+              tar -C $b/macos -czf rel/FashionablyQuick-macOS.app.tar.gz FashionablyQuick.app
+              shasum -a 256 $out/fashionablyquick | sed "s#  .*#  macOS/fashionablyquick#" > rel/binary-macOS.sha256 ;;
+            Windows)
+              cp $b/nsis/*-setup.exe "rel/FashionablyQuick-$L-setup.exe"
+              if ls $b/msi/*.msi >/dev/null 2>&1; then cp $b/msi/*.msi "rel/FashionablyQuick-$L.msi"; fi
+              mkdir FashionablyQuick && cp $out/fashionablyquick.exe LICENSE NOTICE FashionablyQuick/ && touch FashionablyQuick/portable
+              7z a -bd "rel/FashionablyQuick-$L-portable.zip" FashionablyQuick >/dev/null
+              sha256sum $out/fashionablyquick.exe | sed "s#  .*#  $L/fashionablyquick.exe#" > rel/binary-$L.sha256 ;;
+          esac
+          ls -la rel
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.label }}
+          path: rel/*
+
+  android:
+    name: Android
+    needs: [check, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web/dist
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v4
+      - name: NDK
+        run: |
+          sdkmanager --install "ndk;28.2.13676358" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build the APK
+        working-directory: native
+        run: |
+          # Tauri derives versionCode from the version (major * 1000000 + minor * 1000 + patch).
+          v=${{ needs.check.outputs.version }}; core=${v%%-*}
+          npx --yes @tauri-apps/cli@2 android build --apk --config "{\"version\":\"$core\"}"
+      - name: Sign with the release keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/release.p12"; echo "$KS_B64" | base64 -d > "$ks"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          apk=$(ls native/gen/android/app/build/outputs/apk/universal/release/*unsigned.apk)
+          mkdir -p rel
+          "$bt/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$KS_ALIAS" \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out rel/FashionablyQuick.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f "$ks"
+          # The signature must be the published certificate.
+          got=$("$bt/apksigner" verify --print-certs rel/FashionablyQuick.apk | awk -F': ' '/SHA-256 digest/ {print toupper($2); exit}' | sed 's/../&:/g; s/:$//')
+          want=$(cat docs/android-signing-certificate.sha256)
+          [ "$got" = "$want" ] || { echo "::error::APK certificate $got isn't the published $want"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: rel/*
+
+  image:
+    name: Container image (GHCR, keyless cosign)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/lin8x/fashionablyquick
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.check.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.check.outputs.prerelease == 'false' }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign the image (keyless, tied to this workflow)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/lin8x/fashionablyquick@${DIGEST}"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/lin8x/fashionablyquick
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  publish:
+    name: Sign and publish the release
+    needs: [check, desktop, android, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: rel
+          merge-multiple: true
+      - name: Install scripts with the release key's fingerprint
+        run: |
+          fpr=$(tr -d ' \n' < docs/release-key.fingerprint)
+          sed "s/^RELEASE_FINGERPRINT=\"\"/RELEASE_FINGERPRINT=\"$fpr\"/" packaging/install.sh > rel/install.sh
+          sed "s/^\$ReleaseFingerprint = \"\"/\$ReleaseFingerprint = \"$fpr\"/" packaging/install.ps1 > rel/install.ps1
+          grep -q "$fpr" rel/install.sh && grep -q "$fpr" rel/install.ps1
+          cp docs/release-key.asc rel/release-key.asc
+      - name: Binaries, SBOM and update metadata
+        env:
+          V: ${{ needs.check.outputs.version }}
+          PRE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          cat rel/binary-*.sha256 > rel/BINARIES.sha256 && rm rel/binary-*.sha256
+          notes=$(git log -1 --format=%B "$GITHUB_REF_NAME" | tail -n +3)
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          h() { sha256sum "rel/$1" | cut -d' ' -f1; }
+          # Tauri-style update metadata. FashionablyQuick verifies downloads with SHA256SUMS.asc,
+          # so each platform lists its URL and SHA-256 instead of a minisign signature.
+          jq -n --arg v "$V" --arg date "$(date -u +%FT%TZ)" --arg notes "$notes" --arg url "$url" --argjson pre "$PRE" \
+            --arg li "$(h FashionablyQuick-Linux-x86_64.AppImage)" --arg la "$(h FashionablyQuick-Linux-aarch64.AppImage)" \
+            --arg mac "$(h FashionablyQuick-macOS.app.tar.gz)" --arg wx "$(h FashionablyQuick-Windows-x64-setup.exe)" \
+            --arg wa "$(h FashionablyQuick-Windows-arm64-setup.exe)" --arg apk "$(h FashionablyQuick.apk)" '
+            { version: $v, notes: $notes, pub_date: $date, prerelease: $pre,
+              verification: "SHA256SUMS.asc (OpenPGP, docs/release-key.fingerprint)",
+              platforms: {
+                "linux-x86_64":   { url: "\($url)/FashionablyQuick-Linux-x86_64.AppImage", sha256: $li, signature: "" },
+                "linux-aarch64":  { url: "\($url)/FashionablyQuick-Linux-aarch64.AppImage", sha256: $la, signature: "" },
+                "darwin-aarch64": { url: "\($url)/FashionablyQuick-macOS.app.tar.gz", sha256: $mac, signature: "" },
+                "darwin-x86_64":  { url: "\($url)/FashionablyQuick-macOS.app.tar.gz", sha256: $mac, signature: "" },
+                "windows-x86_64": { url: "\($url)/FashionablyQuick-Windows-x64-setup.exe", sha256: $wx, signature: "" },
+                "windows-aarch64":{ url: "\($url)/FashionablyQuick-Windows-arm64-setup.exe", sha256: $wa, signature: "" },
+                "android":        { url: "\($url)/FashionablyQuick.apk", sha256: $apk, signature: "" } } }' > rel/latest.json
+      - uses: anchore/sbom-action@v0
+        with:
+          path: rel
+          format: spdx-json
+          output-file: rel/FashionablyQuick-SBOM.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: SHA256SUMS signed with the release key
+        env:
+          GPG_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          GPG_PASS: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$GPG_PASS" > "$GNUPGHOME/pass"
+          printf '%s' "$GPG_KEY" | gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$GNUPGHOME/pass" --import
+          fpr=$(tr -d ' \n' < docs/release-key.fingerprint)
+          (cd rel && find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > ../SHA256SUMS.tmp && mv ../SHA256SUMS.tmp SHA256SUMS)
+          gpg --batch --pinentry-mode loopback --passphrase-file "$GNUPGHOME/pass" --local-user "$fpr" \
+            --armor --detach-sign --output rel/SHA256SUMS.asc rel/SHA256SUMS
+          gpg --batch --status-fd 1 --verify rel/SHA256SUMS.asc rel/SHA256SUMS | grep -q "VALIDSIG.*$fpr"
+          rm -rf "$GNUPGHOME"
+      - name: Every expected file is here
+        run: |
+          . scripts/release-assets.sh
+          missing=0
+          while read -r f; do [ -f "rel/$f" ] || { echo "::error::missing $f"; missing=1; }; done < <(expected_assets "${{ needs.check.outputs.version }}")
+          [ "$missing" = 0 ]
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: rel/*
+      - uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: notes.md
+      - name: Release notes
+        run: |
+          {
+            echo
+            echo "### Verify your download"
+            echo
+            echo "Release key fingerprint: \`$(cat docs/release-key.fingerprint)\` ([how to check](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/verify.md))."
+            echo "Container image: \`ghcr.io/lin8x/fashionablyquick:${{ needs.check.outputs.version }}\`, digest \`${{ needs.image.outputs.digest }}\`, signed with cosign (keyless)."
+          } >> notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pre=""; [ "${{ needs.check.outputs.prerelease }}" = true ] && pre="--prerelease"
+          gh release create "$GITHUB_REF_NAME" rel/* --verify-tag --title "FashionablyQuick ${{ needs.check.outputs.version }}" --notes-file notes.md $pre
+
+  manifests:
+    name: Package manifests and Homebrew tap
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    env:
+      HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fill the manifests from the signed checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" -p SHA256SUMS -p SHA256SUMS.asc -p release-key.asc -D sums
+          export GNUPGHOME="$RUNNER_TEMP/g"; mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --quiet --import sums/release-key.asc
+          gpg --batch --status-fd 1 --verify sums/SHA256SUMS.asc sums/SHA256SUMS | grep -q "VALIDSIG.*$(tr -d ' \n' < docs/release-key.fingerprint)"
+          NO_COLOR=1 ./scripts/package-manifests.sh "${{ needs.check.outputs.version }}" sums/SHA256SUMS manifests
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-manifests
+          path: manifests
+          retention-days: 90
+      - name: Update the Homebrew tap (stable releases, with HOMEBREW_TAP_TOKEN)
+        if: needs.check.outputs.prerelease == 'false' && env.HAS_TAP_TOKEN == 'true'
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/Lin8x/homebrew-tap.git" tap
+          mkdir -p tap/Casks && cp manifests/homebrew/fashionablyquick.rb tap/Casks/
+          cd tap
+          git config user.name "FashionablyQuick release"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/fashionablyquick.rb
+          git commit -m "fashionablyquick ${{ needs.check.outputs.version }}" && git push
