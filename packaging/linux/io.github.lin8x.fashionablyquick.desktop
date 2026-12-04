@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FashionablyQuick
+Comment=Your closet and outfits, on your devices
+Exec=fashionablyquick %U
+Icon=io.github.lin8x.fashionablyquick
+Categories=Utility;
+Keywords=wardrobe;closet;outfit;fashion;clothes;
+Terminal=false
+StartupWMClass=fashionablyquick

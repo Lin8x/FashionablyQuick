@@ -29,7 +29,8 @@ expected_assets() {
     printf '%s\n' FashionablyQuick-iOS.ipa FashionablyQuick-iOS-Xcode.zip
   fi
   # Release metadata and signatures, added by the release workflow.
-  printf '%s\n' latest.json BINARIES.sha256 FashionablyQuick-SBOM.spdx.json SHA256SUMS SHA256SUMS.asc
+  printf '%s\n' latest.json BINARIES.sha256 FashionablyQuick-SBOM.spdx.json SHA256SUMS SHA256SUMS.asc \
+    release-key.asc
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

@@ -1,0 +1,34 @@
+# Snap: repackages the release's Debian package. Rendered by scripts/package-manifests.sh.
+name: fashionablyquick
+title: FashionablyQuick
+base: core24
+version: "@VERSION@"
+summary: Your closet and outfits, on your devices
+description: |
+  FashionablyQuick keeps your wardrobe and cosmetics on your own devices, encrypted. It suggests
+  outfits, removes photo backgrounds on the device, and syncs end to end encrypted through a
+  server you choose.
+license: Apache-2.0
+website: https://github.com/Lin8x/FashionablyQuick
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+  arm64:
+apps:
+  fashionablyquick:
+    command: usr/bin/fashionablyquick
+    desktop: usr/share/applications/FashionablyQuick.desktop
+    extensions: [gnome]
+    plugs: [network, password-manager-service, desktop, desktop-legacy, wayland, x11, opengl, home]
+parts:
+  fashionablyquick:
+    plugin: dump
+    source:
+      - on amd64: https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Linux-x86_64.deb
+      - on arm64: https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Linux-aarch64.deb
+    source-type: deb
+    source-checksum:
+      - on amd64: sha256/@SHA256:FashionablyQuick-Linux-x86_64.deb@
+      - on arm64: sha256/@SHA256:FashionablyQuick-Linux-aarch64.deb@
+    stage-packages: [libwebkit2gtk-4.1-0, libsoup-3.0-0]

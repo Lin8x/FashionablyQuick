@@ -136,28 +136,20 @@ pub fn verify(
 }
 
 /// The release asset for this platform and install kind.
-pub fn asset_name(version: &str, kind: crate::install::Kind) -> Option<String> {
+pub fn asset_name(kind: crate::install::Kind) -> Option<String> {
     use crate::install::Kind;
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => other,
-    };
+    // The stable names in scripts/release-assets.sh; the version is in the download path.
+    let linux = std::env::consts::ARCH; // x86_64 or aarch64
+    let windows = if linux == "aarch64" { "arm64" } else { "x64" };
     Some(match kind {
-        Kind::Appimage => format!(
-            "FashionablyQuick_{version}_{}.AppImage",
-            if arch == "x64" { "amd64" } else { "aarch64" }
-        ),
-        Kind::WindowsInstaller => format!("FashionablyQuick_{version}_{arch}-setup.exe"),
-        Kind::MacApp => format!(
-            "FashionablyQuick_{version}_{}.dmg",
-            if arch == "x64" { "x64" } else { "aarch64" }
-        ),
+        Kind::Appimage => format!("FashionablyQuick-Linux-{linux}.AppImage"),
+        Kind::WindowsInstaller => format!("FashionablyQuick-Windows-{windows}-setup.exe"),
+        Kind::MacApp => "FashionablyQuick-macOS.dmg".into(),
         Kind::Portable if cfg!(windows) => {
-            format!("FashionablyQuick_{version}_{arch}-portable.zip")
+            format!("FashionablyQuick-Windows-{windows}-portable.zip")
         }
-        Kind::Portable => format!("fashionablyquick-{version}-linux-{arch}.tar.gz"),
-        Kind::Apk => format!("FashionablyQuick_{version}.apk"),
+        Kind::Portable => format!("FashionablyQuick-Linux-{linux}.tar.gz"),
+        Kind::Apk => "FashionablyQuick.apk".into(),
         _ => return None,
     })
 }
@@ -242,7 +234,7 @@ pub async fn update_install(app: tauri::AppHandle, version: String) -> Result<St
     if RELEASE_KEY.is_empty() {
         return Err(UpdateError::NoReleaseKey.to_string());
     }
-    let name = asset_name(&version, kind).ok_or("No download for this kind of install.")?;
+    let name = asset_name(kind).ok_or("No download for this kind of install.")?;
     let base = format!("https://github.com/Lin8x/FashionablyQuick/releases/download/v{version}");
     let c = client()?;
     let sums = get(&c, &format!("{base}/SHA256SUMS"))
@@ -304,7 +296,7 @@ mod tests {
     const SUMS: &[u8] = include_bytes!("../tests/fixtures/SHA256SUMS");
     const ASC: &[u8] = include_bytes!("../tests/fixtures/SHA256SUMS.asc");
     const FILE: &[u8] = include_bytes!("../tests/fixtures/asset.bin");
-    const NAME: &str = "FashionablyQuick_0.2.1_amd64.AppImage";
+    const NAME: &str = "FashionablyQuick-Linux-x86_64.AppImage";
 
     #[test]
     fn signed_checksums_are_checked() {

@@ -1,0 +1,24 @@
+# Maintainer: Lin8x <lin8x.github@gmail.com>
+# fashionablyquick-bin: the release's Debian package, repacked. Rendered by
+# scripts/package-manifests.sh at release (version and checksums from the signed SHA256SUMS).
+pkgname=fashionablyquick-bin
+pkgver=@VERSION_PKG@
+pkgrel=1
+pkgdesc="Your closet and outfits, on your devices (local-first, end-to-end encrypted sync)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Lin8x/FashionablyQuick"
+license=('Apache-2.0')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3')
+optdepends=('gnome-keyring: keep the closet key in the Secret Service'
+            'kwallet: keep the closet key in the Secret Service')
+provides=('fashionablyquick')
+conflicts=('fashionablyquick')
+source_x86_64=("https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Linux-x86_64.deb")
+source_aarch64=("https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Linux-aarch64.deb")
+sha256sums_x86_64=('@SHA256:FashionablyQuick-Linux-x86_64.deb@')
+sha256sums_aarch64=('@SHA256:FashionablyQuick-Linux-aarch64.deb@')
+
+package() {
+  bsdtar -xf data.tar.gz -C "$pkgdir"
+  install -Dm644 "$pkgdir/usr/share/doc/fashionablyquick/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSE" 2>/dev/null || true
+}

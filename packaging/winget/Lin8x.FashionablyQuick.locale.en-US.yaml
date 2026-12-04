@@ -1,0 +1,15 @@
+PackageIdentifier: Lin8x.FashionablyQuick
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: Lin8x
+PublisherUrl: https://github.com/Lin8x
+PackageName: FashionablyQuick
+PackageUrl: https://github.com/Lin8x/FashionablyQuick
+License: Apache-2.0
+LicenseUrl: https://github.com/Lin8x/FashionablyQuick/blob/main/LICENSE
+ShortDescription: Your closet and outfits, on your devices
+Description: FashionablyQuick keeps your wardrobe and cosmetics on your own devices, encrypted. It suggests outfits, removes photo backgrounds on the device, and syncs end to end encrypted through a server you choose.
+Tags: [wardrobe, closet, outfits, fashion, local-first]
+ReleaseNotesUrl: https://github.com/Lin8x/FashionablyQuick/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

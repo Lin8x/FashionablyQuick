@@ -1,0 +1,5 @@
+<!-- Open Build Service: fetch the release tarballs named in fashionablyquick.spec (copy that
+     file from packaging/rpm/ after rendering). -->
+<services>
+  <service name="download_files" mode="manual"/>
+</services>

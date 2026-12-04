@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.lin8x.fashionablyquick</id>
+  <name>FashionablyQuick</name>
+  <summary>Your closet and outfits, on your devices</summary>
+  <developer id="io.github.lin8x">
+    <name>Lin8x</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <description>
+    <p>FashionablyQuick keeps your wardrobe and cosmetics on your own devices, encrypted. It suggests
+    outfits from what you own, removes photo backgrounds on the device, and can sync end to end
+    encrypted through a server you choose. There's no account and no tracking.</p>
+  </description>
+  <launchable type="desktop-id">io.github.lin8x.fashionablyquick.desktop</launchable>
+  <url type="homepage">https://github.com/Lin8x/FashionablyQuick</url>
+  <url type="bugtracker">https://github.com/Lin8x/FashionablyQuick/issues</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

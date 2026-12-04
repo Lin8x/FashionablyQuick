@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chocolatey package. Rendered by scripts/package-manifests.sh; pack with `choco pack`. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>fashionablyquick</id>
+    <version>@VERSION@</version>
+    <title>FashionablyQuick</title>
+    <authors>Lin8x</authors>
+    <owners>Lin8x</owners>
+    <projectUrl>https://github.com/Lin8x/FashionablyQuick</projectUrl>
+    <licenseUrl>https://github.com/Lin8x/FashionablyQuick/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/Lin8x/FashionablyQuick</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/Lin8x/FashionablyQuick/issues</bugTrackerUrl>
+    <tags>wardrobe closet outfits fashion local-first</tags>
+    <summary>Your closet and outfits, on your devices</summary>
+    <description>FashionablyQuick keeps your wardrobe and cosmetics on your own devices, encrypted. It suggests outfits, removes photo backgrounds on the device, and syncs end to end encrypted through a server you choose.</description>
+    <releaseNotes>https://github.com/Lin8x/FashionablyQuick/releases/tag/v@VERSION@</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

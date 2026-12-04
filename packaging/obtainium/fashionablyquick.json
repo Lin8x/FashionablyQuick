@@ -1,0 +1,8 @@
+{
+  "id": "io.github.lin8x.fashionablyquick",
+  "url": "https://github.com/Lin8x/FashionablyQuick",
+  "author": "Lin8x",
+  "name": "FashionablyQuick",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"FashionablyQuick\\\\.apk$\",\"verifyLatestTag\":true}"
+}

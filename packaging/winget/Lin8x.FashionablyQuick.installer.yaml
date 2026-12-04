@@ -1,0 +1,15 @@
+PackageIdentifier: Lin8x.FashionablyQuick
+PackageVersion: "@VERSION@"
+InstallerType: nullsoft
+Scope: user
+InstallModes: [interactive, silent]
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Windows-x64-setup.exe
+    InstallerSha256: "@SHA256UPPER:FashionablyQuick-Windows-x64-setup.exe@"
+  - Architecture: arm64
+    InstallerUrl: https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Windows-arm64-setup.exe
+    InstallerSha256: "@SHA256UPPER:FashionablyQuick-Windows-arm64-setup.exe@"
+ManifestType: installer
+ManifestVersion: 1.9.0

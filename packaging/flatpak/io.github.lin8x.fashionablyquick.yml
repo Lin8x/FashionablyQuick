@@ -1,0 +1,43 @@
+# Flathub manifest: repackages the release's Debian package. Rendered by
+# scripts/package-manifests.sh at release.
+id: io.github.lin8x.fashionablyquick
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: fashionablyquick
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  # The closet key in the Secret Service.
+  - --talk-name=org.freedesktop.secrets
+  # Notifications.
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: fashionablyquick
+    buildsystem: simple
+    sources:
+      - type: file
+        dest-filename: fashionablyquick.deb
+        url: https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Linux-x86_64.deb
+        sha256: "@SHA256:FashionablyQuick-Linux-x86_64.deb@"
+        only-arches: [x86_64]
+      - type: file
+        dest-filename: fashionablyquick.deb
+        url: https://github.com/Lin8x/FashionablyQuick/releases/download/v@VERSION@/FashionablyQuick-Linux-aarch64.deb
+        sha256: "@SHA256:FashionablyQuick-Linux-aarch64.deb@"
+        only-arches: [aarch64]
+      - type: file
+        path: ../linux/io.github.lin8x.fashionablyquick.metainfo.xml
+      - type: file
+        path: ../linux/io.github.lin8x.fashionablyquick.desktop
+      - type: file
+        path: ../../web/public/icon-512.png
+    build-commands:
+      - ar -x fashionablyquick.deb && tar -xf data.tar.gz
+      - install -Dm755 usr/bin/fashionablyquick /app/bin/fashionablyquick
+      - install -Dm644 io.github.lin8x.fashionablyquick.desktop /app/share/applications/io.github.lin8x.fashionablyquick.desktop
+      - install -Dm644 io.github.lin8x.fashionablyquick.metainfo.xml /app/share/metainfo/io.github.lin8x.fashionablyquick.metainfo.xml
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/io.github.lin8x.fashionablyquick.png

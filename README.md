@@ -47,7 +47,11 @@ moving from 0.1.0, see [docs/self-hosting.md](docs/self-hosting.md).
 ./scripts/setup.sh
 ./scripts/build.sh web        # needs Node 22 and clang (or Docker)
 ./scripts/dev.sh server       # http://127.0.0.1:3000
+./scripts/build.sh desktop    # the desktop app and this system's installers (Tauri)
 ```
+
+How to install the apps once they're released, and how each package manager updates them:
+[docs/installing.md](docs/installing.md).
 
 ## Where it's going
 
@@ -55,8 +59,8 @@ moving from 0.1.0, see [docs/self-hosting.md](docs/self-hosting.md).
 | --- | --- |
 | Web app (installable, offline) | Working, in development |
 | Sync server (Docker, amd64 and arm64) | Working, in development |
-| Windows, macOS, Linux desktop apps | Planned for 0.2.0 |
-| Android | Planned for 0.2.0 |
+| Windows, macOS, Linux desktop apps (Tauri) | Building in CI, in development; installers ship with 0.2.0 |
+| Android (Tauri) | Builds, in development; ships with 0.2.0 |
 | iPhone and iPad (SwiftUI) | Planned for 0.3.0 |
 
 Planned minimums: Windows 10, macOS 12, current Ubuntu LTS and Fedora, Android 8.0, iOS 17.

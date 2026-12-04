@@ -1,0 +1,7 @@
+# winget version manifest. Rendered by scripts/package-manifests.sh; submit the three files to
+# microsoft/winget-pkgs under manifests/l/Lin8x/FashionablyQuick/@VERSION@/.
+PackageIdentifier: Lin8x.FashionablyQuick
+PackageVersion: "@VERSION@"
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.9.0

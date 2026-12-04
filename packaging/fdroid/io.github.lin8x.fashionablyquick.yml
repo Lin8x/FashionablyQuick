@@ -1,0 +1,47 @@
+# F-Droid metadata (fdroiddata/metadata/io.github.lin8x.fashionablyquick.yml). F-Droid builds
+# from source; this follows the release tag. Rendered by scripts/package-manifests.sh.
+Categories:
+  - Lifestyle
+License: Apache-2.0
+AuthorName: Lin8x
+SourceCode: https://github.com/Lin8x/FashionablyQuick
+IssueTracker: https://github.com/Lin8x/FashionablyQuick/issues
+Changelog: https://github.com/Lin8x/FashionablyQuick/blob/main/CHANGELOG.md
+
+AutoName: FashionablyQuick
+Summary: Your closet and outfits, on your devices
+Description: |-
+  FashionablyQuick keeps your wardrobe and cosmetics on your phone, encrypted. It suggests outfits
+  from what you own, removes photo backgrounds on the device, and can sync end to end encrypted
+  through a server you choose. No account, no tracking.
+
+RepoType: git
+Repo: https://github.com/Lin8x/FashionablyQuick.git
+
+Builds:
+  - versionName: "@VERSION@"
+    versionCode: @VERSION_CODE@
+    commit: v@VERSION@
+    subdir: native/gen/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y clang nodejs npm
+    output: build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    srclibs:
+      - rustup@1.28.2
+    prebuild:
+      - $$rustup$$/rustup-init.sh -y
+      - source $HOME/.cargo/env
+      - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - cargo install --locked tauri-cli --version "^2"
+    build:
+      - source $HOME/.cargo/env
+      - cd ../../../..
+      - ./scripts/build.sh web
+      - cd native && cargo tauri android build --apk
+    ndk: r28c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: "@VERSION@"
+CurrentVersionCode: @VERSION_CODE@
