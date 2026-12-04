@@ -25,3 +25,7 @@ updates:
     directory: /
     schedule: { interval: monthly }
     commit-message: { prefix: "build(deps)" }
+    ignore:
+      # Node: LTS lines only (even majors). CI's node-version follows the Dockerfile.
+      - dependency-name: node
+        versions: ["25.x", "27.x", "29.x"]

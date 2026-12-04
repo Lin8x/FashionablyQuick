@@ -45,7 +45,7 @@ moving from 0.1.0, see [docs/self-hosting.md](docs/self-hosting.md).
 
 ```sh
 ./scripts/setup.sh
-./scripts/build.sh web        # needs Node 22 and clang (or Docker)
+./scripts/build.sh web        # needs Node 24 and clang (or Docker)
 ./scripts/dev.sh server       # http://127.0.0.1:3000
 ./scripts/build.sh desktop    # the desktop app and this system's installers (Tauri)
 ```

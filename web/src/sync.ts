@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { notify as notifyNative } from "./native";
 // Sync through a FashionablyQuick relay server. Everything sent is already encrypted and signed
 // by the core; the server stores ciphertext only. Optional: the closet works without it.
 import { call, core, native } from "./core/client";
@@ -195,7 +196,7 @@ async function receiveShares(server: string) {
       invites.push({ mailboxId: m.id, sender: m.sender, public: pub.public, body: m.body, fingerprint: await fingerprintOf(pub.public) });
       // In the native apps, a new invitation is worth an OS notification when the window is in the background.
       if (native && document.visibilityState !== "visible")
-        import("./native").then((n) => n.notify(t("push-notification-title"), t("sharing-invitation-arrived"))).catch(() => {});
+        notifyNative(t("push-notification-title"), t("sharing-invitation-arrived")).catch(() => {});
     } else if (m.kind === "share-revoke") {
       await call("receiveShareRevocation", undefined, undefined, undefined, unb64(m.body)).catch(() => {});
     }

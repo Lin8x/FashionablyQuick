@@ -106,13 +106,13 @@ pub fn verify(
     name: &str,
     file: &[u8],
 ) -> Result<(), UpdateError> {
-    use pgp::composed::{Deserializable, SignedPublicKey, StandaloneSignature};
+    use pgp::composed::{Deserializable, DetachedSignature, SignedPublicKey};
     if key.trim().is_empty() {
         return Err(UpdateError::NoReleaseKey);
     }
     let (key, _) = SignedPublicKey::from_string(key).map_err(|_| UpdateError::BadSignature)?;
     let (sig, _) =
-        StandaloneSignature::from_armor_single(sums_asc).map_err(|_| UpdateError::BadSignature)?;
+        DetachedSignature::from_armor_single(sums_asc).map_err(|_| UpdateError::BadSignature)?;
     let ok = sig.verify(&key, sums).is_ok()
         || key
             .public_subkeys

@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
  && wasm-bindgen --target web --out-dir /pkg --out-name fq target/wasm32-unknown-unknown/wasm/fq_wasm.wasm
 
 # ---- Web app (platform independent) ----
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund

@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+// TypeScript 7 (the type checker) has no JavaScript API; parsing uses TypeScript 5.9 (devDependency "typescript5").
+import ts from "typescript5";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ftl = ["fashionablyquick.ftl", "web.ftl"].map((f) => readFileSync(join(web, "../i18n/en", f), "utf8")).join("\n");
