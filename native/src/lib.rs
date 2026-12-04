@@ -18,6 +18,8 @@ use std::sync::Mutex;
 use tauri::Manager;
 use tauri::ipc::Response;
 
+#[cfg(target_os = "android")]
+pub mod android;
 pub mod install;
 pub mod keys;
 pub mod sftp;
@@ -207,7 +209,14 @@ const SELF_TEST: &str = r#"(async () => {
     const master = (await run("newMaster", [])).subarray(1);
     await run("create", ["selftest", { $b: b64(master) }, "Self test"]);
     const items = new TextDecoder().decode((await run("call", ["items"])).subarray(1));
-    await inv("self_test_done", { ok: true, detail: `ui=${ui.trim()} version=${version} master=${master.length} items=${items}` });
+    let keystore = "skipped";
+    if (__KEYSTORE__) {
+      await inv("key_store", { bytes: b64(master), sealed: false });
+      const k = await inv("key_load");
+      if (k.kind !== "keystore" || k.key !== b64(master)) throw new Error("keystore round trip: " + JSON.stringify(k.kind));
+      keystore = "round-trip";
+    }
+    await inv("self_test_done", { ok: true, detail: `ui=${ui.trim()} version=${version} master=${master.length} items=${items} keystore=${keystore}` });
   } catch (e) {
     await inv("self_test_done", { ok: false, detail: String(e) });
   }
@@ -241,6 +250,15 @@ fn self_test_done(app: tauri::AppHandle, ok: bool, detail: String) {
     app.exit(if ok { 0 } else { 1 });
 }
 
+#[cfg(target_os = "android")]
+fn mobile_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    android::plugin()
+}
+#[cfg(not(target_os = "android"))]
+fn mobile_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("fq").build()
+}
+
 /// Starts the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -256,10 +274,21 @@ pub fn run() {
             if SELF_TESTING.load(std::sync::atomic::Ordering::SeqCst)
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
             {
-                let _ = webview.eval(SELF_TEST);
+                // The keystore round trip runs only on Android (a test install), never against a
+                // desktop's real keyring.
+                let script = SELF_TEST.replace(
+                    "__KEYSTORE__",
+                    if cfg!(target_os = "android") {
+                        "true"
+                    } else {
+                        "false"
+                    },
+                );
+                let _ = webview.eval(&script);
             }
         })
         .plugin(tauri_plugin_notification::init())
+        .plugin(mobile_plugin())
         .manage(Core::default())
         .invoke_handler(tauri::generate_handler![
             core,

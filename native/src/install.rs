@@ -200,7 +200,13 @@ fn os_name() -> &'static str {
 /// This install.
 pub fn current() -> Install {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from(""));
-    let env = |k: &str| std::env::var(k).ok();
+    let env = |k: &str| {
+        #[cfg(target_os = "android")]
+        if k == "FQ_INSTALLER" {
+            return crate::android::INSTALLER.get().cloned();
+        }
+        std::env::var(k).ok()
+    };
     let exists = |p: &Path| p.exists();
     let kind = detect(&Facts {
         exe: &exe,

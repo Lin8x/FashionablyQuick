@@ -3,7 +3,7 @@ import { t } from "./i18n";
 // closet, or start from a backup (including a 0.1.0 export). No account is needed.
 import { useEffect, useState } from "react";
 import { Shirt, Lock, Plus, Smartphone, Upload } from "lucide-react";
-import { core, call } from "./core/client";
+import { core, call, native } from "./core/client";
 import { createCloset, hasCloset, needsPassphrase, unlock } from "./session";
 import { savedCloset } from "./core/keys";
 import { checkPairing, finishPairing, fingerprintOf, startPairing, syncState } from "./sync";
@@ -232,5 +232,7 @@ export function Start({ onReady }: { onReady: () => void }) {
 function guessDeviceName() {
   const ua = navigator.userAgent;
   const os = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : ""; // i18n-ignore (product names)
+  // The native apps are the device's app, not a browser on it.
+  if (native) return os || t("device-default-name");
   return os ? t("device-browser-name", { os }) : t("device-default-name");
 }

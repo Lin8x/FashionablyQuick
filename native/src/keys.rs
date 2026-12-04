@@ -68,9 +68,12 @@ mod os {
     }
 }
 
-#[cfg(any(target_os = "android", target_os = "ios"))]
+#[cfg(target_os = "android")]
+use crate::android as os;
+
+#[cfg(target_os = "ios")]
 mod os {
-    // The mobile keystores are reached through the app layer; until then a passphrase is needed.
+    // iOS is the SwiftUI app (0.3.0); this shell isn't built for it.
     pub fn load() -> Result<Option<Vec<u8>>, String> {
         Ok(None)
     }
@@ -98,15 +101,20 @@ pub fn load_from(
 
 /// Writes a sealed key file readable only by this user.
 pub fn write_sealed(dir: &Path, sealed: &[u8]) -> Result<(), String> {
-    let tmp = dir.join(format!("{SEALED}.tmp"));
-    std::fs::write(&tmp, sealed).map_err(|e| e.to_string())?;
+    write_file_0600(&dir.join(SEALED), sealed)
+}
+
+/// Writes a file readable only by this user (through a temporary name).
+pub fn write_file_0600(path: &Path, data: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))
             .map_err(|e| e.to_string())?;
     }
-    std::fs::rename(&tmp, dir.join(SEALED)).map_err(|e| e.to_string())
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
 /// `key_load`: the stored key.

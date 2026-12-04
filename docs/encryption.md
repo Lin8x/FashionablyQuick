@@ -58,8 +58,14 @@ recovery passphrase → Argon2id → key             opens a backup's passphrase
   the `keyring` crate), under service `io.github.lin8x.fashionablyquick`, account
   `master-key-v1`. A new key is used only after reading it back, so a keystore that silently
   drops writes can't strand data. If no keystore can be reached the app refuses, rather than
-  falling back to an unprotected key. Android (Android Keystore) and iOS (Keychain) provide the
-  key through the same `KeyStore` interface in their own phases.
+  falling back to an unprotected key (the desktop app asks for a passphrase lock instead). On
+  Android the master key is encrypted with a non-exportable AES-256-GCM key in the Android
+  Keystore (alias `fashionablyquick-master-key-wrap`, StrongBox-backed where the phone has
+  StrongBox, otherwise the TEE), and the result is kept in the app's private folder
+  (`master-key.aks`: 12-byte IV, then ciphertext and tag). With a passphrase lock, on any native
+  app, the key is instead sealed with the passphrase (FQW1) in `master-key.fqw` (mode 0600) and
+  removed from the keystore. In the browser it's wrapped by a non-extractable WebCrypto key (see
+  the web app's `core/keys.ts`). iOS (Keychain) arrives with the SwiftUI app.
 - **Collection data key.** One per closet, random, shared by all of the closet's devices. Each
   device stores it wrapped under its own master key. A new device receives it in a signed
   invitation sealed to that device (see [Pairing](#pairing)).
@@ -300,7 +306,8 @@ devices under randomized delivery).
   existing shares, which a removed device of the owner knew. Revoke and re-create a share to
   cut it off.
 - **The OS keystore test** runs only by hand (`cargo test -- --ignored` on a desktop session), not
-  in CI. Android and iOS keystores aren't implemented yet.
+  in CI. The Android Keystore path was tested on an Android 15 emulator (no StrongBox there), not
+  yet on a phone. Unlocking isn't tied to biometrics yet: the key is usable whenever the app runs.
 - **Backups are built in memory**, not streamed; very large photo collections need a lot of RAM.
 - **Field history isn't compacted**: every field version is kept so conflicts are computed
   exactly. Compaction needs knowing what every device has seen, which comes with the relay.
