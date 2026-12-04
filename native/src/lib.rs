@@ -20,6 +20,7 @@ use tauri::ipc::Response;
 
 pub mod install;
 pub mod keys;
+pub mod sftp;
 pub mod update;
 
 /// The open closet, if any.
@@ -192,8 +193,10 @@ async fn core(app: tauri::AppHandle, op: String, args: Vec<Value>) -> Result<Res
     .map_err(|e| e.to_string())?
 }
 
-/// `FQ_SELF_TEST=1`: after the UI loads, drive the native core through the real webview and IPC
-/// (never the keystore), print the result and quit. Use with a throwaway `XDG_DATA_HOME`.
+/// Self-test: after the UI loads, drive the native core through the real webview and IPC (never
+/// the keystore), report and quit. Desktop: `FQ_SELF_TEST=1` (use a throwaway `XDG_DATA_HOME`),
+/// prints the result. Debug builds also start it when `<app data>/fq-self-test` exists (Android,
+/// through `adb shell run-as`) and write the result to `<app data>/self-test-result.txt`.
 const SELF_TEST: &str = r#"(async () => {
   const inv = window.__TAURI_INTERNALS__.invoke;
   const b64 = (u) => btoa(String.fromCharCode(...u));
@@ -210,25 +213,49 @@ const SELF_TEST: &str = r#"(async () => {
   }
 })();"#;
 
+static SELF_TESTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn self_test_requested(app: &tauri::AppHandle) -> bool {
+    std::env::var("FQ_SELF_TEST").as_deref() == Ok("1")
+        || (cfg!(debug_assertions)
+            && app
+                .path()
+                .app_data_dir()
+                .is_ok_and(|d| d.join("fq-self-test").exists()))
+}
+
 #[tauri::command]
 fn self_test_done(app: tauri::AppHandle, ok: bool, detail: String) {
-    if std::env::var("FQ_SELF_TEST").as_deref() != Ok("1") {
+    if !SELF_TESTING.load(std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    println!(
+    let line = format!(
         "self-test {}: {detail}",
         if ok { "passed" } else { "FAILED" }
     );
+    println!("{line}");
+    if let Ok(d) = app.path().app_data_dir() {
+        let _ = std::fs::write(d.join("self-test-result.txt"), &line);
+        let _ = std::fs::remove_file(d.join("fq-self-test"));
+    }
     app.exit(if ok { 0 } else { 1 });
 }
 
 /// Starts the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let self_test = std::env::var("FQ_SELF_TEST").as_deref() == Ok("1");
     tauri::Builder::default()
-        .on_page_load(move |webview, payload| {
-            if self_test && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+        .setup(|app| {
+            SELF_TESTING.store(
+                self_test_requested(app.handle()),
+                std::sync::atomic::Ordering::SeqCst,
+            );
+            Ok(())
+        })
+        .on_page_load(|webview, payload| {
+            if SELF_TESTING.load(std::sync::atomic::Ordering::SeqCst)
+                && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+            {
                 let _ = webview.eval(SELF_TEST);
             }
         })
@@ -243,6 +270,8 @@ pub fn run() {
             update::update_check,
             update::update_install,
             update::release_fingerprint,
+            sftp::sftp_test,
+            sftp::sftp_put,
             self_test_done
         ])
         .run(tauri::generate_context!())

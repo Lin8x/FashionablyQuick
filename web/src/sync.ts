@@ -193,6 +193,9 @@ async function receiveShares(server: string) {
     if (m.kind === "share-key" && !invites.some((i) => i.mailboxId === m.id)) {
       const pub = await (await request(server, `/v1/devices/${m.sender}/public`)).json();
       invites.push({ mailboxId: m.id, sender: m.sender, public: pub.public, body: m.body, fingerprint: await fingerprintOf(pub.public) });
+      // In the native apps, a new invitation is worth an OS notification when the window is in the background.
+      if (native && document.visibilityState !== "visible")
+        import("./native").then((n) => n.notify(t("push-notification-title"), t("sharing-invitation-arrived"))).catch(() => {});
     } else if (m.kind === "share-revoke") {
       await call("receiveShareRevocation", undefined, undefined, undefined, unb64(m.body)).catch(() => {});
     }

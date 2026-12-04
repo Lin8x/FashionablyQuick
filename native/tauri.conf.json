@@ -38,7 +38,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm", "appimage", "dmg", "app", "msi", "nsis"],
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage",
+      "dmg",
+      "app",
+      "msi",
+      "nsis"
+    ],
     "category": "Lifestyle",
     "shortDescription": "Your closet and outfits, on your devices",
     "longDescription": "FashionablyQuick keeps your wardrobe and cosmetics on your own devices, encrypted. It suggests outfits, removes photo backgrounds on the device, and syncs end to end encrypted through a server you choose.",
@@ -46,16 +54,38 @@
     "copyright": "Copyright 2026 Lin8x. Apache-2.0.",
     "license": "Apache-2.0",
     "homepage": "https://github.com/Lin8x/FashionablyQuick",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "linux": {
-      "deb": { "section": "misc", "depends": [] },
-      "rpm": { "release": "1" },
-      "appimage": { "bundleMediaFramework": false }
+      "deb": {
+        "section": "misc",
+        "depends": []
+      },
+      "rpm": {
+        "release": "1"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
     },
-    "macOS": { "minimumSystemVersion": "11.0" },
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "nsis": { "installMode": "currentUser" }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "android": {
+      "minSdkVersion": 26
     }
   }
 }

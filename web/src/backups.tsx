@@ -4,14 +4,23 @@ import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { Download, Upload, CloudUpload, Trash2, CheckCircle2 } from "lucide-react";
 import { AwsClient } from "aws4fetch";
-import { call } from "./core/client";
+import { call, native } from "./core/client";
+import { invoke } from "@tauri-apps/api/core";
 import { view } from "./bytes";
 import { Strength } from "./start";
 import { loadSecret, saveSecret } from "./secrets";
 
 type Target =
   | { id: string; kind: "webdav" | "http"; name: string; url: string; username?: string; password?: string; token?: string }
-  | { id: string; kind: "s3"; name: string; endpoint: string; region: string; bucket: string; prefix: string; accessKey: string; secretKey: string };
+  | { id: string; kind: "s3"; name: string; endpoint: string; region: string; bucket: string; prefix: string; accessKey: string; secretKey: string }
+  // Native apps only: SSH file transfer, with the server's key pinned on the first test.
+  | { id: string; kind: "sftp"; name: string; host: string; port?: number; user: string; password?: string; key?: string; dir: string; hostKey?: string };
+
+function b64(bytes: Uint8Array) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 
 type Schedule = { every: "off" | "daily" | "weekly"; keep: number; last?: string; lastResult?: string; targets: string[] };
 
@@ -42,6 +51,10 @@ async function localBackups(): Promise<{ name: string; size: number }[]> {
 }
 
 async function upload(target: Target, name: string, bytes: Uint8Array) {
+  if (target.kind === "sftp") {
+    await invoke("sftp_put", { target, name, bytes: b64(bytes) });
+    return;
+  }
   if (target.kind === "s3") {
     const aws = new AwsClient({ accessKeyId: target.accessKey, secretAccessKey: target.secretKey, region: target.region || "us-east-1", service: "s3" });
     const url = `${target.endpoint.replace(/\/$/, "")}/${target.bucket}/${(target.prefix || "").replace(/^\/|\/$/g, "")}${target.prefix ? "/" : ""}${name}`;
@@ -58,6 +71,19 @@ async function upload(target: Target, name: string, bytes: Uint8Array) {
 }
 
 async function testTarget(target: Target) {
+  if (target.kind === "sftp") {
+    try {
+      const { hostKey } = await invoke<{ hostKey: string }>("sftp_test", { target: { ...target, hostKey: target.hostKey || null } });
+      if (!target.hostKey) {
+        if (!confirm(t("backups-sftp-confirm-key", { key: hostKey }))) return t("backups-sftp-key-not-kept");
+        const all = ((await loadSecret<Target[]>("targets")) || []).map((x) => (x.id === target.id ? { ...x, hostKey } : x));
+        await saveSecret("targets", all);
+      }
+      return t("backups-sftp-connected", { key: hostKey });
+    } catch (e) {
+      return String((e as Error).message ?? e);
+    }
+  }
   try {
     await upload(target, `fashionablyquick-connection-test-${Date.now()}.txt`, new TextEncoder().encode("FashionablyQuick connection test. You can delete this file.\n"));
     return t("backups-test-connected");
@@ -243,7 +269,7 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
                 checked={sched.targets.includes(target.id)}
                 onChange={(e) => update({ targets: e.target.checked ? [...sched.targets, target.id] : sched.targets.filter((x) => x !== target.id) })}
               />
-              {target.name} <span className="muted">({target.kind === "s3" ? "S3" : target.kind === "webdav" ? t("backups-webdav") : t("backups-http-put")})</span>
+              {target.name} <span className="muted">({target.kind === "s3" ? "S3" : target.kind === "sftp" ? t("backups-sftp") : target.kind === "webdav" ? t("backups-webdav") : t("backups-http-put")})</span>
             </label>
             <button className="text-button" onClick={() => act(async () => setMsg(await testTarget(target)))}>
               <CheckCircle2 size={14} /> {" "}{t("backups-test-connection")}</button>
@@ -262,7 +288,8 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
             e.preventDefault();
             act(async () => {
               const target = { ...draft, id: crypto.randomUUID() } as Target;
-              if (target.kind !== "s3" && !/^https:\/\//.test((target as any).url)) throw new Error(t("backups-use-an-https-address"));
+              if (target.kind === "sftp" && draft.port) (target as any).port = Number(draft.port);
+              if ((target.kind === "webdav" || target.kind === "http") && !/^https:\/\//.test((target as any).url)) throw new Error(t("backups-use-an-https-address"));
               if (target.kind === "s3" && !/^https:\/\//.test(target.endpoint)) throw new Error(t("backups-use-an-https-endpoint"));
               await saveSecret("targets", [...targets, target]);
               setDraft({ kind: "webdav", name: "", url: "" });
@@ -277,13 +304,37 @@ export function BackupSettings({ onChanged }: { onChanged: () => Promise<void> }
                 <option value="webdav">{t("backups-webdav")}</option>
                 <option value="http">{t("backups-http-put")}</option>
                 <option value="s3">{t("backups-s3-compatible")}</option>
+                {native && <option value="sftp">{t("backups-sftp")}</option>}
               </select>
             </label>
             <label>
               {t("main-name")}<input required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </label>
           </div>
-          {draft.kind === "s3" ? (
+          {draft.kind === "sftp" ? (
+            <>
+              <div className="two-col">
+                <label>
+                  {t("backups-sftp-host")}<input required autoComplete="off" value={draft.host || ""} onChange={(e) => setDraft({ ...draft, host: e.target.value })} />
+                </label>
+                <label>
+                  {t("backups-sftp-port")}<input type="number" min={1} max={65535} placeholder="22" value={draft.port || ""} onChange={(e) => setDraft({ ...draft, port: e.target.value })} />
+                </label>
+                <label>
+                  {t("backups-sftp-user")}<input required autoComplete="off" value={draft.user || ""} onChange={(e) => setDraft({ ...draft, user: e.target.value })} />
+                </label>
+                <label>
+                  {t("backups-sftp-password")}<input type="password" autoComplete="off" value={draft.password || ""} onChange={(e) => setDraft({ ...draft, password: e.target.value })} />
+                </label>
+              </div>
+              <label>
+                {t("backups-sftp-key")}<textarea rows={3} autoComplete="off" value={draft.key || ""} onChange={(e) => setDraft({ ...draft, key: e.target.value })} />
+              </label>
+              <label>
+                {t("backups-sftp-dir")}<input autoComplete="off" value={draft.dir || ""} onChange={(e) => setDraft({ ...draft, dir: e.target.value })} />
+              </label>
+            </>
+          ) : draft.kind === "s3" ? (
             <div className="two-col">
               {(["endpoint", "region", "bucket", "prefix", "accessKey", "secretKey"] as const).map((k) => (
                 <label key={k}>

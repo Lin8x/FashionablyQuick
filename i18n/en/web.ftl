@@ -689,3 +689,16 @@ native-update-available-body = Version { $version } is available. Open Settings 
 native-verify-title = Check a download
 native-verify-help = Official releases come with SHA256SUMS signed by the FashionablyQuick release key. Compare the key's fingerprint with the one below before trusting a download.
 native-verify-no-key = The release key is published with the first release (0.2.0). This build doesn't include it yet.
+sharing-invitation-arrived = A friend wants to share with you. Open Settings → Sharing to check who it is.
+
+## SFTP backups (native apps)
+backups-sftp-host = Server
+backups-sftp-port = Port
+backups-sftp-user = User name
+backups-sftp-password = Password (or the key's passphrase)
+backups-sftp-key = Private key (optional, OpenSSH or PuTTY format)
+backups-sftp-dir = Folder on the server
+backups-sftp-confirm-key = The server's key is { $key }. Check it matches your server (ssh-keygen -lf on the server's host key) before keeping it. Keep it?
+backups-sftp-key-not-kept = The server's key wasn't kept, so backups won't be sent there.
+backups-sftp-connected = Connected: a small test file was written. Server key: { $key }
+backups-sftp = SFTP (SSH)
