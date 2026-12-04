@@ -153,7 +153,11 @@ jobs:
       - name: Build the app and installers
         working-directory: native
         shell: bash
-        run: npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        # MSI versions must be numeric: a pre-release like 0.2.0-dev is built as 0.2.0 there.
+        run: |
+          v=$(sed -n 's/^version = "\([0-9.]*\).*"/\1/p' ../Cargo.toml | head -n1)
+          npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} \
+            --config "{\"bundle\":{\"windows\":{\"wix\":{\"version\":\"$v\"}}}}"
       - name: Self-test (the real window, web UI, IPC and native core)
         if: matrix.target != 'aarch64-pc-windows-msvc'
         shell: bash

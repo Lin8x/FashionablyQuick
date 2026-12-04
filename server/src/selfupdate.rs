@@ -380,7 +380,7 @@ pub fn restore_database(dir: &Path) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use axum::extract::{Path as P, Query, State as S};

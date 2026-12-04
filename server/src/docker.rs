@@ -55,15 +55,27 @@ impl Docker {
     }
 
     /// Sends one request; returns the status and body.
+    #[cfg_attr(not(unix), allow(unreachable_code))]
     pub async fn call(
         &self,
         method: Method,
         path: &str,
         body: Option<&Value>,
     ) -> Result<(u16, Bytes), DockerError> {
+        // The Docker socket is a Unix socket; the server image is Linux-only, but the crate also
+        // builds (and refuses self-update) elsewhere.
+        #[cfg(unix)]
         let stream = tokio::net::UnixStream::connect(&self.socket)
             .await
             .map_err(|e| DockerError::Connect(self.socket.display().to_string(), e))?;
+        #[cfg(not(unix))]
+        let stream: tokio::net::TcpStream = return Err(DockerError::Connect(
+            self.socket.display().to_string(),
+            std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "self-update needs a Unix Docker socket",
+            ),
+        ));
         let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
             .await
             .map_err(|e| DockerError::Http(e.to_string()))?;

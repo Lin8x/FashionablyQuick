@@ -24,11 +24,13 @@ version() { awk -F'"' '/^\[/ { in_pkg = ($0 == "[workspace.package]") } in_pkg &
 # Cargo package selection. The native app (Tauri) needs the built web app (web/dist) and, on
 # Linux, WebKitGTK; without them it's left out of workspace-wide commands (CI builds it in its own
 # job).
+# shellcheck disable=SC2034  # used by the scripts that source this file
 WORKSPACE=(--workspace)
 native_ready() {
   [[ -f web/dist/index.html ]] || return 1
   [[ "$(uname -s)" != Linux ]] || pkg-config --exists webkit2gtk-4.1 2>/dev/null
 }
+# shellcheck disable=SC2034
 native_ready || WORKSPACE=(--workspace --exclude fashionablyquick)
 # Phases of the rebuild that haven't landed yet say so instead of pretending.
 not_yet() { die "$1 arrives in phase $2 of the rebuild; see README.md."; }

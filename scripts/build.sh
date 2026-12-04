@@ -58,7 +58,7 @@ build_android() {
   [[ -f web/dist/index.html ]] || build_web
   tauri_cli
   [[ -d native/gen/android ]] || ( cd native && run cargo tauri android init --ci )
-  ( cd native && run cargo tauri android build --apk "${@}" )
+  ( cd native && run cargo tauri android build --apk )
   ok "APKs in native/gen/android/app/build/outputs/apk/"
 }
 
