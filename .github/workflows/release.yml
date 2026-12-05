@@ -31,6 +31,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
+      ios: ${{ steps.v.outputs.ios }}
     steps:
       - uses: actions/checkout@v7
       - id: v
@@ -40,6 +41,9 @@ jobs:
           [ "$v" = "$cargo_v" ] || { echo "::error::tag $tag but Cargo.toml says $cargo_v"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
           case "$v" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+          # The iPhone and iPad app ships from 0.3.0 (scripts/release-assets.sh).
+          IFS=. read -r ma mi _ <<<"${v%%-*}"
+          if [ "$ma" -gt 0 ] || [ "$mi" -ge 3 ]; then echo "ios=true"; else echo "ios=false"; fi >> "$GITHUB_OUTPUT"
       - name: The release key is published and the secrets exist
         env:
           HAS_GPG: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
@@ -223,6 +227,24 @@ jobs:
           name: release-android
           path: rel/*
 
+  ios:
+    name: iOS (unsigned .ipa and Xcode project)
+    needs: check
+    if: needs.check.outputs.ios == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - run: brew install xcodegen
+      - run: ./scripts/build.sh ios && ./scripts/build.sh ios-xcode
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: dist/FashionablyQuick-iOS*
+
   image:
     name: Container image (GHCR, keyless cosign)
     needs: check
@@ -279,7 +301,9 @@ jobs:
 
   publish:
     name: Sign and publish the release
-    needs: [check, desktop, android, image]
+    needs: [check, desktop, android, ios, image]
+    # iOS is skipped before 0.3.0; publish still runs.
+    if: ${{ !cancelled() && needs.desktop.result == 'success' && needs.android.result == 'success' && needs.image.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -301,6 +325,20 @@ jobs:
           sed "s/^\$ReleaseFingerprint = \"\"/\$ReleaseFingerprint = \"$fpr\"/" packaging/install.ps1 > rel/install.ps1
           grep -q "$fpr" rel/install.sh && grep -q "$fpr" rel/install.ps1
           cp docs/release-key.asc rel/release-key.asc
+      - name: AltStore source (from 0.3.0)
+        if: needs.check.outputs.ios == 'true'
+        env:
+          V: ${{ needs.check.outputs.version }}
+        run: |
+          size=$(stat -c %s rel/FashionablyQuick-iOS.ipa)
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/FashionablyQuick-iOS.ipa"
+          jq --arg v "${V%%-*}" --arg date "$(date -u +%F)" --arg url "$url" --argjson size "$size" '
+            .description = "FashionablyQuick for iPhone and iPad." |
+            .apps = [{ name: "FashionablyQuick", bundleIdentifier: "io.github.lin8x.fashionablyquick",
+              developerName: "Lin8x", subtitle: .subtitle, localizedDescription: "Your closet and outfits, on your devices: local-first and encrypted.",
+              iconURL: "https://raw.githubusercontent.com/Lin8x/FashionablyQuick/main/docs/images/logo.svg", tintColor: .tintColor,
+              versions: [{ version: $v, date: $date, downloadURL: $url, size: $size, minOSVersion: "17.0" }] }]' \
+            packaging/altstore/source.json > rel/altstore-source.json
       - name: Binaries, SBOM and update metadata
         env:
           V: ${{ needs.check.outputs.version }}

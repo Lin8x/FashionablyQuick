@@ -247,3 +247,32 @@ jobs:
           name: e2e-docker-screenshots
           path: ${{ runner.temp }}/e2e-docker
           retention-days: 7
+
+  ios:
+    name: iOS app (Rust core via UniFFI, simulator tests, unsigned .ipa)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+      - run: brew install xcodegen
+      - name: Build the core, bindings, project and unsigned .ipa
+        run: ./scripts/build.sh ios
+      - name: Tests on the simulator (the real core through the Swift bindings)
+        working-directory: ios
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("iPhone"))][0].udid')
+          xcodebuild test -project FashionablyQuick.xcodeproj -scheme FashionablyQuick \
+            -destination "id=$udid" CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Xcode project zip
+        run: ./scripts/build.sh ios-xcode
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: dist/FashionablyQuick-iOS*
+          retention-days: 7
+

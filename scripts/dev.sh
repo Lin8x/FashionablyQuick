@@ -16,6 +16,6 @@ case "${1:-core}" in
     [[ -f web/src/core/pkg/fq.js ]] || die "Build the WebAssembly core first: ./scripts/build.sh web"
     cd web && exec npm run dev ;;
   app|android) not_yet "dev.sh $1" 4 ;;
-  ios) not_yet "dev.sh ios" 6 ;;
+  ios) die "Build with ./scripts/build.sh ios-xcode, then open ios/FashionablyQuick.xcodeproj in Xcode (see ios/BUILD-iOS.md)." ;;
   *) die "Unknown target: $1 (see ./scripts/dev.sh --help)" ;;
 esac

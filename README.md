@@ -137,6 +137,7 @@ or your own storage on a schedule: [docs/backups.md](docs/backups.md).
 ./scripts/dev.sh server       # the server with the web app, at http://127.0.0.1:3000
 ./scripts/build.sh desktop    # the desktop app and this system's installers (Tauri)
 ./scripts/build.sh android    # the Android APK (needs the Android SDK and NDK)
+./scripts/build.sh ios        # the iPhone app and an unsigned .ipa (macOS, Xcode, xcodegen)
 ./scripts/check.sh            # everything CI checks
 ```
 
@@ -148,7 +149,7 @@ or your own storage on a schedule: [docs/backups.md](docs/backups.md).
 | Sync server (Docker, amd64 and arm64) | Working, in development |
 | Windows, macOS, Linux desktop apps (Tauri) | Building in CI, in development; installers ship with 0.2.0 |
 | Android (Tauri) | Builds, in development; ships with 0.2.0 |
-| iPhone and iPad (SwiftUI) | Planned for 0.3.0 |
+| iPhone and iPad (SwiftUI) | In development (builds in CI); ships with 0.3.0 |
 
 Minimums: Windows 10, macOS 12, current Ubuntu LTS and Fedora, Android 8.0, iOS 17 (0.3.0).
 

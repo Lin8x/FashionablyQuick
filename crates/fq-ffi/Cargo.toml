@@ -1,0 +1,34 @@
+[package]
+name = "fq-ffi"
+description = "FashionablyQuick core for the iPhone and iPad app (UniFFI bindings for Swift)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "fq_ffi"
+crate-type = ["lib", "staticlib"]
+
+[[bin]]
+# Generates the Swift bindings: cargo run -p fq-ffi --bin uniffi-bindgen -- generate ...
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+fq-wasm = { path = "../fq-wasm" }
+fq-core = { path = "../fq-core", default-features = false, features = ["sqlite"] }
+thiserror = "2"
+uniffi = "0.33"
+sha2 = "0.11"
+hex = "0.4"
+
+[lints]
+workspace = true

@@ -13,7 +13,10 @@
 # The web build compiles SQLite to WebAssembly, which needs clang. Without clang it builds the
 # core in a rust:slim container (Docker) instead.
 #
-# iOS (SwiftUI) arrives in 0.3.0.
+#   ./scripts/build.sh ios        the iPhone and iPad app (macOS with Xcode and xcodegen): the Rust
+#                                 core as FqFFI.xcframework, Swift bindings, the Xcode project,
+#                                 a simulator build and an unsigned .ipa in dist/
+#   ./scripts/build.sh ios-xcode  the Xcode project as a zip (dist/FashionablyQuick-iOS-Xcode.zip)
 . "$(dirname "$0")/_lib.sh"
 WASM_BINDGEN_VERSION=0.2.130
 
@@ -62,6 +65,54 @@ build_android() {
   ok "APKs in native/gen/android/app/build/outputs/apk/"
 }
 
+build_ios_core() {
+  [[ "$(uname -s)" == Darwin ]] || die "The iOS build needs macOS with Xcode."
+  have xcodegen || die "Install xcodegen (brew install xcodegen)."
+  local targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios)
+  rustup target add "${targets[@]}" >/dev/null
+  for t in "${targets[@]}"; do
+    run env IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p fq-ffi --locked --profile ios --target "$t"
+  done
+  rm -rf ios/Generated ios/FqFFI.xcframework target/ios-headers target/ios-sim
+  run cargo run -q -p fq-ffi --features bindgen --bin uniffi-bindgen -- generate \
+    --library target/aarch64-apple-ios/ios/libfq_ffi.a --language swift --out-dir ios/Generated
+  mkdir -p target/ios-headers target/ios-sim
+  mv ios/Generated/fq_ffiFFI.h target/ios-headers/
+  mv ios/Generated/fq_ffiFFI.modulemap target/ios-headers/module.modulemap
+  run lipo -create target/aarch64-apple-ios-sim/ios/libfq_ffi.a target/x86_64-apple-ios/ios/libfq_ffi.a \
+    -output target/ios-sim/libfq_ffi.a
+  run xcodebuild -create-xcframework \
+    -library target/aarch64-apple-ios/ios/libfq_ffi.a -headers target/ios-headers \
+    -library target/ios-sim/libfq_ffi.a -headers target/ios-headers \
+    -output ios/FqFFI.xcframework
+  mkdir -p ios/Resources
+  [[ -f docs/release-key.fingerprint ]] && cp docs/release-key.fingerprint ios/Resources/release-key.fingerprint
+  local v; v="$(version)"
+  ( cd ios && run env FQ_VERSION="${v%%-*}" FQ_BUILD="$(git rev-list --count HEAD)" xcodegen generate --quiet )
+}
+
+build_ios() {
+  build_ios_core
+  local d=build/ios
+  ( cd ios && run xcodebuild -project FashionablyQuick.xcodeproj -scheme FashionablyQuick -configuration Release \
+      -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$d" \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build )
+  # An unsigned .ipa: Payload/FashionablyQuick.app, zipped. Sideloading tools (AltStore,
+  # SideStore, Sideloadly) sign it with your own Apple ID.
+  rm -rf build/ipa && mkdir -p build/ipa/Payload dist
+  cp -R "ios/$d/Build/Products/Release-iphoneos/FashionablyQuick.app" build/ipa/Payload/
+  ( cd build/ipa && run zip -qry ../../dist/FashionablyQuick-iOS.ipa Payload )
+  ok "dist/FashionablyQuick-iOS.ipa (unsigned)"
+}
+
+build_ios_xcode() {
+  [[ -d ios/FqFFI.xcframework ]] || build_ios_core
+  mkdir -p dist
+  rm -f dist/FashionablyQuick-iOS-Xcode.zip
+  ( run zip -qry dist/FashionablyQuick-iOS-Xcode.zip ios -x 'ios/build/*' )
+  ok "dist/FashionablyQuick-iOS-Xcode.zip (open ios/FashionablyQuick.xcodeproj; see ios/BUILD-iOS.md)"
+}
+
 case "${1:-core}" in
   -h|--help) usage ;;
   core) run cargo build "${WORKSPACE[@]}" --locked --release ;;
@@ -72,6 +123,7 @@ case "${1:-core}" in
   app|desktop) build_desktop ;;
   deb|rpm|appimage|dmg|msi|nsis) build_desktop --bundles "$1" ;;
   android) build_android ;;
-  ios|ios-xcode) not_yet "The iOS build" 6 ;;
+  ios) build_ios ;;
+  ios-xcode) build_ios_xcode ;;
   *) die "Unknown target: $1 (see ./scripts/build.sh --help)" ;;
 esac

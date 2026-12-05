@@ -1,0 +1,6 @@
+# Built by scripts/build.sh ios (Rust core, Swift bindings, generated project).
+/FqFFI.xcframework/
+/Generated/
+/FashionablyQuick.xcodeproj/
+/Resources/
+/build/

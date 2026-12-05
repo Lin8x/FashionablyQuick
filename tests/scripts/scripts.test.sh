@@ -11,6 +11,8 @@ done
 v="$(scripts/version.sh)"
 [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || fail "version.sh printed '$v'"
 grep -q "^version = \"$v\"" Cargo.toml || fail "version.sh doesn't match Cargo.toml"
-out="$(scripts/build.sh ios 2>&1)" && fail "build.sh ios should refuse until phase 6"
-grep -q "phase 6" <<<"$out" || fail "build.sh ios should name its phase"
+if [[ "$(uname -s)" != Darwin ]]; then
+  out="$(scripts/build.sh ios 2>&1)" && fail "build.sh ios should refuse outside macOS"
+  grep -q "macOS" <<<"$out" || fail "build.sh ios should say it needs macOS"
+fi
 echo "ok: scripts"

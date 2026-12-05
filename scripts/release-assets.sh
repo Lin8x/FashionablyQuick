@@ -28,7 +28,7 @@ expected_assets() {
     install.sh install.ps1
   # iOS ships from 0.3.0.
   if (( major > 0 || minor >= 3 )); then
-    printf '%s\n' FashionablyQuick-iOS.ipa FashionablyQuick-iOS-Xcode.zip
+    printf '%s\n' FashionablyQuick-iOS.ipa FashionablyQuick-iOS-Xcode.zip altstore-source.json
   fi
   # Release metadata and signatures, added by the release workflow.
   printf '%s\n' latest.json BINARIES.sha256 FashionablyQuick-SBOM.spdx.json SHA256SUMS SHA256SUMS.asc \
