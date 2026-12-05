@@ -197,12 +197,16 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      # The generated Gradle project runs `cargo tauri android android-studio-script`, so the
+      # CLI must be the cargo subcommand (not npx).
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
       - name: Build the APK
         working-directory: native
         run: |
           # Tauri derives versionCode from the version (major * 1000000 + minor * 1000 + patch).
           v=${{ needs.check.outputs.version }}; core=${v%%-*}
-          npx --yes @tauri-apps/cli@2 android build --apk --config "{\"version\":\"$core\"}"
+          cargo tauri android build --apk --config "{\"version\":\"$core\"}"
       - name: Sign with the release keystore
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}

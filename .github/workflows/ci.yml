@@ -276,3 +276,34 @@ jobs:
           path: dist/FashionablyQuick-iOS*
           retention-days: 7
 
+  android:
+    name: Android app (arm64 APK, as the release builds it)
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web/dist
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v4
+      - name: NDK
+        run: |
+          sdkmanager --install "ndk;28.2.13676358" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      # The Gradle project calls `cargo tauri`, so the CLI is the cargo subcommand.
+      - run: cargo install tauri-cli --version "^2" --locked
+      - name: Build the APK
+        working-directory: native
+        run: cargo tauri android build --apk --target aarch64
+

@@ -193,7 +193,8 @@ try {
   await b.getByRole("button", { name: /It matches/ }).click();
   await b.getByRole("heading", { name: "Closet" }).waitFor({ timeout: 30000 });
   await b.getByText("Blue shirt").first().waitFor({ timeout: 30000 });
-  assert.ok(await b.locator(".item-card img, .card img, img[alt='Blue shirt']").count(), "B received the photo");
+  // Photos arrive after the record; wait for the image rather than racing it.
+  await b.locator(".item-card img, .card img, img[alt='Blue shirt']").first().waitFor({ timeout: 30000 });
   await b.waitForTimeout(500);
   await shot(b, "closet-on-b");
 
