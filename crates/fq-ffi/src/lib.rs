@@ -109,6 +109,19 @@ pub fn palette(rgba: Vec<u8>, width: u32, height: u32) -> Result<String, FqError
     Ok(fq_wasm::api::palette(&rgba, width, height)?)
 }
 
+/// A new device identity for pairing with an existing closet, as JSON: `sealed` (the identity,
+/// sealed with `master`), `public`, `fingerprint` and `device`.
+#[uniffi::export]
+pub fn pending_identity(master: Vec<u8>) -> Result<String, FqError> {
+    Ok(fq_wasm::api::pending_identity(&master)?)
+}
+
+/// Signs a relay sign-in challenge with a pending (not yet joined) identity.
+#[uniffi::export]
+pub fn sign_pending(master: Vec<u8>, sealed: Vec<u8>, nonce: String) -> Result<Vec<u8>, FqError> {
+    Ok(fq_wasm::api::sign_pending(&master, &sealed, &nonce)?)
+}
+
 /// The ID of an original photo's background-removed cut-out: the same on every device (the web
 /// app computes it the same way), so synced devices find each other's cut-outs.
 #[uniffi::export]
@@ -145,6 +158,27 @@ impl Closet {
     ) -> Result<Arc<Self>, FqError> {
         Ok(Arc::new(Closet {
             inner: Mutex::new(fq_wasm::api::Closet::create(&path, &master, &device_name)?),
+        }))
+    }
+
+    /// Joins an existing closet: the pending identity, the inviting device's public identity and
+    /// its signed invitation (from the relay mailbox).
+    #[uniffi::constructor]
+    pub fn join(
+        path: String,
+        master: Vec<u8>,
+        sealed_identity: Vec<u8>,
+        inviter_public: Vec<u8>,
+        invitation: Vec<u8>,
+    ) -> Result<Arc<Self>, FqError> {
+        Ok(Arc::new(Closet {
+            inner: Mutex::new(fq_wasm::api::Closet::join(
+                &path,
+                &master,
+                &sealed_identity,
+                &inviter_public,
+                &invitation,
+            )?),
         }))
     }
 
@@ -211,6 +245,52 @@ mod tests {
             Reply::Bytes { .. }
         ));
         assert!(c.call("nope".into(), None, None, None, None).is_err());
+        // Pairing: a second device joins from the first one's invitation.
+        let master_b = new_master().unwrap();
+        let pending = pending_identity(master_b.clone()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&pending).unwrap();
+        let bytes = |k: &str| -> Vec<u8> {
+            v[k].as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u8)
+                .collect()
+        };
+        assert!(
+            !sign_pending(master_b.clone(), bytes("sealed"), "nonce".into())
+                .unwrap()
+                .is_empty()
+        );
+        let invitation = match c
+            .call(
+                "invite".into(),
+                Some("Phone".into()),
+                None,
+                None,
+                Some(bytes("public")),
+            )
+            .unwrap()
+        {
+            Reply::Bytes { value } => value,
+            other => panic!("{other:?}"),
+        };
+        let owner: serde_json::Value =
+            match c.call("identity".into(), None, None, None, None).unwrap() {
+                Reply::Text { value } => serde_json::from_str(&value).unwrap(),
+                other => panic!("{other:?}"),
+            };
+        let owner_public: Vec<u8> = owner["public"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_u64().unwrap() as u8)
+            .collect();
+        let path_b = dir.join("closet-b").display().to_string();
+        let b = Closet::join(path_b, master_b, bytes("sealed"), owner_public, invitation).unwrap();
+        assert!(matches!(
+            b.call("identity".into(), None, None, None, None).unwrap(),
+            Reply::Text { .. }
+        ));
         let sealed = wrap_master(vec![7; 32], "correct horse battery staple".into()).unwrap();
         assert_eq!(
             unwrap_master(sealed, "correct horse battery staple".into()).unwrap(),

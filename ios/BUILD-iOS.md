@@ -44,6 +44,7 @@ They run the real Rust core on the simulator through the Swift bindings.
 ## What's in this first iOS version
 
 Closet (photos with backgrounds removed on the device by Vision, colors from the core), Today's
-outfit suggestions, Face ID / Touch ID lock with the key in the Keychain (bound to the check), and
-encrypted backups you can save or send. Sync, friend shares and restoring backups on iPhone are
-not in it yet; the other apps have them.
+outfit suggestions, end-to-end encrypted sync through a FashionablyQuick server (connect with an
+invite, pair this iPhone with an existing closet, add other devices), Face ID / Touch ID lock with
+the key in the Keychain (bound to the check), and encrypted backups you can save or send. Friend
+shares and restoring backups on iPhone are not in it yet; the other apps have them.

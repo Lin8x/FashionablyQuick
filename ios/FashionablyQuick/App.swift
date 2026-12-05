@@ -15,6 +15,7 @@ struct FashionablyQuickApp: App {
         .onChange(of: phase) { _, now in
             // With Face ID lock on, leaving the app closes the closet.
             if now == .background && KeyStore.biometricLock { core.close() }
+            if now == .active && core.isOpen { Task { try? await Sync.shared.syncNow() } }
         }
     }
 }
@@ -92,6 +93,11 @@ struct StartView: View {
                     Button(busy ? "Creating…" : "Start a new closet") { start() }
                         .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                Section {
+                    NavigationLink("Add this iPhone to my closet") { PairView(joined: created) }
+                } footer: {
+                    Text("If your closet is already on another device that syncs through a FashionablyQuick server.")
+                }
             }
             .navigationTitle("FashionablyQuick")
         }
@@ -116,11 +122,16 @@ struct StartView: View {
 }
 
 struct MainView: View {
+    // Syncs every few minutes while the app is open.
+    private let timer = Timer.publish(every: 180, on: .main, in: .common).autoconnect()
+
     var body: some View {
         TabView {
             TodayView().tabItem { Label("Today", systemImage: "sparkles") }
             ClosetView().tabItem { Label("Closet", systemImage: "square.grid.2x2") }
             SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }
         }
+        .task { try? await Sync.shared.syncNow() }
+        .onReceive(timer) { _ in Task { try? await Sync.shared.syncNow() } }
     }
 }

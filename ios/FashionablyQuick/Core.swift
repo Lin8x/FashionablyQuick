@@ -43,6 +43,14 @@ final class Core: ObservableObject {
         isOpen = true
     }
 
+    /// Joins an existing closet from another device's invitation (pairing).
+    func join(master: Data, sealed: Data, inviterPublic: Data, invitation: Data) throws {
+        try? FileManager.default.removeItem(at: try Core.folder())
+        closet = try Closet.join(path: try Core.folder().path, master: master, sealedIdentity: sealed,
+                                 inviterPublic: inviterPublic, invitation: invitation)
+        isOpen = true
+    }
+
     func close() {
         closet = nil
         isOpen = false

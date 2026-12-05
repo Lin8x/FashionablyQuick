@@ -15,6 +15,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                SyncSection()
                 Section {
                     if KeyStore.biometricAvailable {
                         Toggle("Unlock with Face ID or Touch ID", isOn: $biometric)
