@@ -5,7 +5,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 [Semantic Versioning](https://semver.org/). The 0.1.0 server app is frozen at tag
 `v0.1.0-legacy` and isn't listed here.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-05
 
 
 ### Added
@@ -27,6 +27,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - native: Build for Android and add SFTP backups and notifications (54f58a0)
 - android: Keep the master key in the Android Keystore (390bd06)
 - native: Close phase 4 gaps (unlock, background backups, push, update hand-offs) (049f578)
+- ios: Add the SwiftUI app on fq-core through UniFFI (cd9b8e2)
 
 ### Fixed
 
@@ -34,6 +35,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - docker: Copy the translation catalogs into the web build stage (2759455)
 - docker: Lock the shared cargo cache between parallel build stages (29d9e06)
 - ci: Build the server on Windows, satisfy shellcheck, numeric MSI version (0ce25f7)
+- native: Wait for Windows Hello with join() (windows-rs 0.62) (c2ecc99)
 
 ### Changed
 
@@ -46,6 +48,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - Add the app icon and download button art (4d8aa88)
 - Say the 0.1.0 code stays in the tree until the rebuild replaces it (26734c3)
 - Describe the encryption design, key handling and byte formats (c5b2fd8)
+- release: Publish the release signing key (e0cd715)
 
 ### Build and CI
 
@@ -55,6 +58,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - docker: Ship a distroless multi-arch image with the relay and web app (2bb80af)
 - packaging: Add manifests, install scripts and stable asset names (e84bbdf)
 - deps: Take the Dependabot updates, with Node on its LTS line (d1a8617)
+- release: Add the release workflow, keys.sh and the release docs (8753f7b)
 
 ### Tests
 
