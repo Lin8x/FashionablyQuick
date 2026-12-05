@@ -5,6 +5,17 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 [Semantic Versioning](https://semver.org/). The 0.1.0 server app is frozen at tag
 `v0.1.0-legacy` and isn't listed here.
 
+## [0.2.1] - 2026-12-05
+
+
+### Added
+
+- ios: Sync, pairing and adding devices on iPhone (bc5e9e4)
+
+### Fixed
+
+- release: Build Android with the cargo tauri CLI, and check it in CI (e129da4)
+
 ## [0.2.0] - 2026-12-05
 
 

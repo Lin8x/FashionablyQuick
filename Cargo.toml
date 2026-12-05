@@ -4,7 +4,7 @@ members = ["crates/fq-core", "crates/fq-i18n", "crates/fq-ffi", "crates/fq-wasm"
 
 [workspace.package]
 # The one place the app version is set. scripts/version.sh reads it; scripts/release.sh bumps it.
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"

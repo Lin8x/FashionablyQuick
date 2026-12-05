@@ -2069,7 +2069,7 @@ dependencies = [
 
 [[package]]
 name = "fashionablyquick"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -2257,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "fq-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "argon2 0.6.0",
  "base64 0.23.1",
@@ -2288,7 +2288,7 @@ dependencies = [
 
 [[package]]
 name = "fq-ffi"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fq-core",
  "fq-wasm",
@@ -2301,7 +2301,7 @@ dependencies = [
 
 [[package]]
 name = "fq-i18n"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fluent-bundle",
  "fluent-syntax",
@@ -2311,7 +2311,7 @@ dependencies = [
 
 [[package]]
 name = "fq-server"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2344,7 +2344,7 @@ dependencies = [
 
 [[package]]
 name = "fq-wasm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.23.1",
  "fq-core",
