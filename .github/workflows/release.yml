@@ -223,7 +223,7 @@ jobs:
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out rel/FashionablyQuick.apk "$RUNNER_TEMP/aligned.apk"
           rm -f "$ks"
           # The signature must be the published certificate.
-          got=$("$bt/apksigner" verify --print-certs rel/FashionablyQuick.apk | awk -F': ' '/SHA-256 digest/ {print toupper($2); exit}' | sed 's/../&:/g; s/:$//')
+          got=$("$bt/apksigner" verify --print-certs rel/FashionablyQuick.apk | awk '/SHA-256 digest/ {print toupper($NF); exit}' | sed 's/../&:/g; s/:$//')
           want=$(cat docs/android-signing-certificate.sha256)
           [ "$got" = "$want" ] || { echo "::error::APK certificate $got isn't the published $want"; exit 1; }
       - uses: actions/upload-artifact@v7

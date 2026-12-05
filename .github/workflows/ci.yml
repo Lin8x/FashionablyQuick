@@ -306,4 +306,18 @@ jobs:
       - name: Build the APK
         working-directory: native
         run: cargo tauri android build --apk --target aarch64
+      - name: Sign with a throwaway key and run the release's certificate check
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/test.p12"
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$ks" -alias test -keyalg RSA -keysize 2048 \
+            -validity 1 -dname "CN=CI test key" -storepass testpass >/dev/null
+          want=$(keytool -list -v -keystore "$ks" -alias test -storepass testpass | awk '/SHA256:/ {print $2; exit}')
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          apk=$(ls native/gen/android/app/build/outputs/apk/*/release/*unsigned.apk | head -n1)
+          "$bt/zipalign" -p -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias test --ks-pass pass:testpass --out "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/aligned.apk"
+          # The same parsing as the release workflow's check.
+          got=$("$bt/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk" | awk '/SHA-256 digest/ {print toupper($NF); exit}' | sed 's/../&:/g; s/:$//')
+          [ "$got" = "$want" ] || { echo "::error::certificate check reads $got, keytool says $want"; exit 1; }
 
