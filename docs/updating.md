@@ -27,8 +27,8 @@ download's SHA-256 against the signed list. If either fails, nothing is installe
 your closet folder to `backups/before-<version>` in the app's data folder, so a version that
 can't open your closet can be rolled back by restoring that copy.
 
-Until the first release, builds have no release key, so installing from the app is refused;
-checking still works.
+Builds from 0.2.2 on carry the release key; builds from source without docs/release-key.asc
+can't verify downloads, so they refuse to install and only check.
 
 ## The web app
 

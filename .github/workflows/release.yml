@@ -431,6 +431,8 @@ jobs:
   manifests:
     name: Package manifests and Homebrew tap
     needs: [check, publish]
+    # A skipped job upstream (iOS before 0.3.0) would otherwise skip this one too.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}

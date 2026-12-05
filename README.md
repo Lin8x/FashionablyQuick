@@ -9,10 +9,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
 </p>
 
-> [!IMPORTANT]
-> FashionablyQuick 0.2.0 is in development and **nothing is released yet**: the download links
-> below start working with the first release, and there are no store listings or published
-> container images. You can [build and run it from this source](#build-from-source) today.
+> [!NOTE]
+> **FashionablyQuick 0.2.2 is out**, the first release of the rebuild: Windows, macOS, Linux,
+> Android, the web app and the server image. Store and package-manager listings (Flathub, winget,
+> F-Droid and the rest) aren't submitted yet, and the iPhone app ships with 0.3.0.
 
 ## Contents
 
@@ -113,7 +113,7 @@ notifications, the opt-in **Update now** button and moving from 0.1.0, see
 ## Check a download
 
 Releases come with `SHA256SUMS` signed by the FashionablyQuick release key
-(`docs/release-key.asc`, published with the first release), and the container image is signed
+([docs/release-key.asc](docs/release-key.asc), fingerprint `B8A0 189C F6A7 AC24 46F0  21C6 5516 7BFB EADD 0E43`), and the container image is signed
 with Sigstore cosign. The app checks its own updates; to check a file by hand:
 
 ```sh
@@ -145,10 +145,10 @@ or your own storage on a schedule: [docs/backups.md](docs/backups.md).
 
 | Platform | State |
 | --- | --- |
-| Web app (installable, offline) | Working, in development |
-| Sync server (Docker, amd64 and arm64) | Working, in development |
-| Windows, macOS, Linux desktop apps (Tauri) | Building in CI, in development; installers ship with 0.2.0 |
-| Android (Tauri) | Builds, in development; ships with 0.2.0 |
+| Web app (installable, offline) | Released (0.2.2) |
+| Sync server (Docker, amd64 and arm64) | Released (0.2.2), `ghcr.io/lin8x/fashionablyquick` |
+| Windows, macOS, Linux desktop apps (Tauri) | Released (0.2.2) |
+| Android (Tauri) | Released (0.2.2), APK; F-Droid and Obtainium listings to come |
 | iPhone and iPad (SwiftUI) | In development (builds in CI); ships with 0.3.0 |
 
 Minimums: Windows 10, macOS 12, current Ubuntu LTS and Fedora, Android 8.0, iOS 17 (0.3.0).

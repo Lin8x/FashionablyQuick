@@ -1,8 +1,7 @@
 # Installing the apps
 
-> **Nothing is released yet.** The first release is 0.2.0. Until then, build from source
-> (`./scripts/build.sh desktop` or `./scripts/build.sh android`); the files and commands below
-> describe what each release will have.
+> The first release of the rebuild is **0.2.2**. The downloads and install scripts work now; the
+> package-manager listings below appear as each is submitted and accepted.
 
 The desktop apps (Windows, macOS, Linux) and the Android app are the same app as the web app, in
 a native window, with the core running natively: closets are stored in the app's data folder,
@@ -59,7 +58,7 @@ A copy installed by a package manager is updated by it; the app shows the comman
 | Nix | `nix profile install` with [packaging/nix/package.nix](../packaging/nix/package.nix) | `nix profile upgrade fashionablyquick` |
 | F-Droid, Obtainium (Android) | from the F-Droid app, or add the repository in Obtainium | through that app |
 
-None of these listings exist until 0.2.0 is released and submitted.
+These listings appear as each one is submitted and accepted; until then, use the downloads.
 
 ## Updates
 
@@ -86,5 +85,5 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The release key's fingerprint is published with the first release; until then the app's
-verification panel says so.
+The release key's fingerprint is `B8A0 189C F6A7 AC24 46F0  21C6 5516 7BFB EADD 0E43` (also in
+[release-key.fingerprint](release-key.fingerprint) and Settings → About in the app).

@@ -13,10 +13,9 @@ A server adds three things:
 If the server still has a 0.1.0 closet, it also offers each old account a one-time download at
 `/migrate` (see [Moving from 0.1.0](#moving-from-010)).
 
-> **No published image yet.** `ghcr.io/lin8x/fashionablyquick` is published from the first release
-> (0.2.0). Until then, build the image from this source: `docker build -t fashionablyquick .` and
-> use `fashionablyquick` wherever the examples say `ghcr.io/lin8x/fashionablyquick:latest`, or use
-> `docker compose up -d --build`.
+> Images are published to `ghcr.io/lin8x/fashionablyquick` (`latest`, `0.2`, `0.2.2`, ...) for
+> amd64 and arm64, signed with cosign (see [Verifying the image](#verifying-the-image)). You can
+> also build from this source with `docker compose up -d --build`.
 
 ## Quick start (this computer)
 

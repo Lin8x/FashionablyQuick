@@ -10,8 +10,8 @@ Every FashionablyQuick release comes with:
 - build provenance attestations from GitHub for every file, and an SBOM
   (`FashionablyQuick-SBOM.spdx.json`).
 
-> **Before the first release** there is no release key, so nothing can be verified yet; the
-> scripts and the app say so rather than pretending.
+> The release key's fingerprint is **`B8A0 189C F6A7 AC24 46F0  21C6 5516 7BFB EADD 0E43`**. Releases before 0.2.2 (the
+> unpublished v0.2.0 and v0.2.1 tags) have no signed files.
 
 ## The quick way
 
@@ -50,7 +50,8 @@ gh attestation verify FashionablyQuick-macOS.dmg --repo Lin8x/FashionablyQuick
 ## Android
 
 The APK is signed with the FashionablyQuick release keystore. Its certificate's SHA-256 is in
-`docs/android-signing-certificate.sha256` (published with the first release). Obtainium and
+[android-signing-certificate.sha256](android-signing-certificate.sha256):
+`DA:D3:75:E9:A4:B0:29:D8:6D:80:5B:DA:C5:49:83:D9:02:D5:C4:79:4C:AD:56:63:A4:88:49:6A:AD:41:54:F2`. Obtainium and
 AppVerifier can pin it; by hand:
 
 ```sh
