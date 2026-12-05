@@ -400,12 +400,18 @@ jobs:
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: rel/*
-      - uses: orhun/git-cliff-action@v4
+      - uses: taiki-e/install-action@v2
         with:
-          config: cliff.toml
-          args: --latest --strip header
+          tool: git-cliff
+      - name: Changes since the last published release
         env:
-          OUTPUT: notes.md
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Tags whose workflow never published don't count: start from the last release on GitHub.
+          prev=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          [ -n "$prev" ] || prev=v0.1.0-legacy
+          git-cliff "$prev..$GITHUB_REF_NAME" --strip header > notes.md
+          grep -q '^- ' notes.md
       - name: Release notes
         run: |
           {
