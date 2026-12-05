@@ -35,6 +35,8 @@ protect_breaking_commits = true
 filter_commits = false
 tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$"
 skip_tags = "legacy"
+# Tags whose release workflow stopped before publishing; their commits belong to the next release.
+ignore_tags = "^v0\\.2\\.[01]$"
 sort_commits = "oldest"
 commit_parsers = [
   { message = "^feat", group = "<!-- 0 -->Added" },
