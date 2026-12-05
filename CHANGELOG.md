@@ -5,18 +5,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 [Semantic Versioning](https://semver.org/). The 0.1.0 server app is frozen at tag
 `v0.1.0-legacy` and isn't listed here.
 
-## [0.2.1] - 2026-12-05
-
-
-### Added
-
-- ios: Sync, pairing and adding devices on iPhone (bc5e9e4)
-
-### Fixed
-
-- release: Build Android with the cargo tauri CLI, and check it in CI (e129da4)
-
-## [0.2.0] - 2026-12-05
+## [0.2.2] - 2026-12-05
 
 
 ### Added
@@ -39,6 +28,7 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - android: Keep the master key in the Android Keystore (390bd06)
 - native: Close phase 4 gaps (unlock, background backups, push, update hand-offs) (049f578)
 - ios: Add the SwiftUI app on fq-core through UniFFI (cd9b8e2)
+- ios: Sync, pairing and adding devices on iPhone (bc5e9e4)
 
 ### Fixed
 
@@ -47,6 +37,8 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - docker: Lock the shared cargo cache between parallel build stages (29d9e06)
 - ci: Build the server on Windows, satisfy shellcheck, numeric MSI version (0ce25f7)
 - native: Wait for Windows Hello with join() (windows-rs 0.62) (c2ecc99)
+- release: Build Android with the cargo tauri CLI, and check it in CI (e129da4)
+- release: Read the APK certificate with any apksigner output format (9b03906)
 
 ### Changed
 
@@ -70,6 +62,8 @@ All notable changes to FashionablyQuick, from its Conventional Commits (generate
 - packaging: Add manifests, install scripts and stable asset names (e84bbdf)
 - deps: Take the Dependabot updates, with Node on its LTS line (d1a8617)
 - release: Add the release workflow, keys.sh and the release docs (8753f7b)
+- release: Fold the unpublished v0.2.0 and v0.2.1 tags into the next release's notes (8790a6e)
+- release: Release notes cover everything since the last published release (454f01d)
 
 ### Tests
 
