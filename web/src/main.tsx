@@ -2,6 +2,7 @@ import { t } from "./i18n";
 import { BackupSettings, runScheduledBackup } from "./backups";
 import { startUpdateChecks } from "./native";
 import { LockSettings } from "./settings-lock";
+import { SafetyCard } from "./safety";
 import { SectionTabs } from "./tabs";
 import { LayerControls, defaultPlan } from "./layers";
 import { Inspiration } from "./ideas";
@@ -37,6 +38,7 @@ import {
 import { categories, styles } from "./taxonomy";
 import { Photo } from "./media";
 import "./style.css";
+import "./design.css";
 type Item = {
   id: string;
   revision: number;
@@ -809,39 +811,55 @@ function ItemForm({
     </Modal>
   );
 }
-function Silhouette({ items }: { items: Item[] }) {
-  const wearable = items.filter((i) =>
-    ["top", "bottom", "onepiece", "outerwear", "footwear"].includes(
-      category(i.categoryId)?.slot || "",
-    ),
+/** An outfit as a flat lay: every piece in the same-size square tile, in dressing order
+ * (outer layer, one-piece or top, bottom, shoes, then accessories and cosmetics), so photos of
+ * any shape line up. Replaces the body silhouette, which sized pieces differently. */
+const LAY_ORDER = ["outerwear", "onepiece", "top", "base", "bottom", "footwear", "accessory", "cosmetic", "other"];
+function FlatLay({
+  items,
+  compact = false,
+  label,
+  locked,
+  onToggleLock,
+}: {
+  items: Item[];
+  compact?: boolean;
+  label?: string;
+  locked?: string[];
+  onToggleLock?: (id: string) => void;
+}) {
+  const sorted = [...items].sort(
+    (a, b) => LAY_ORDER.indexOf(category(a.categoryId)?.slot || "other") - LAY_ORDER.indexOf(category(b.categoryId)?.slot || "other"),
   );
-  const priority = ["bottom", "onepiece", "top", "outerwear", "footwear"];
+  if (!sorted.length)
+    return (
+      <div className={compact ? "flat-lay compact empty" : "flat-lay empty"}>
+        <span>{t("main-select-items-to-preview")}</span>
+      </div>
+    );
   return (
-    <div className="silhouette">
-      <svg viewBox="0 0 240 410" aria-hidden="true">
-        <g fill="#dcd7cf">
-          <ellipse cx="120" cy="42" rx="24" ry="29" />
-          <path d="M106 67h28l4 18q36 4 42 42l17 114-14 3-30-103-5 83 15 157h-27l-16-132-16 132H77l15-157-5-83-30 103-14-3 17-114q6-38 42-42z" />
-        </g>
-      </svg>
-      {[...wearable]
-        .sort(
-          (a, b) =>
-            priority.indexOf(category(a.categoryId)?.slot || "") -
-            priority.indexOf(category(b.categoryId)?.slot || ""),
-        )
-        .map((i) => (
-          <div
-            key={i.id}
-            className={"preview-piece " + category(i.categoryId)?.slot}
-          >
+    <ul className={compact ? "flat-lay compact" : "flat-lay"} aria-label={label}>
+      {sorted.map((i) => (
+        <li key={i.id} className="flat-lay-tile">
+          <span className="flat-lay-picture">
             <ItemPicture item={i} />
-          </div>
-        ))}
-      {!wearable.length && (
-        <span className="silhouette-prompt">{t("main-select-items-to-preview")}</span>
-      )}
-    </div>
+          </span>
+          {!compact && <span className="flat-lay-name">{i.name}</span>}
+          {onToggleLock && (
+            <button
+              type="button"
+              className={locked?.includes(i.id) ? "flat-lay-lock locked" : "flat-lay-lock"}
+              title={locked?.includes(i.id) ? t("main-unlock-piece") : t("main-keep-this-piece-in-the")}
+              aria-label={locked?.includes(i.id) ? t("outfit-unlock-x", { name: i.name }) : t("outfit-lock-x", { name: i.name })}
+              aria-pressed={!!locked?.includes(i.id)}
+              onClick={() => onToggleLock(i.id)}
+            >
+              {locked?.includes(i.id) ? <Lock size={16} /> : <Unlock size={16} />}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 function Composer({
@@ -960,7 +978,7 @@ function Composer({
         </div>
         <div className="composer-grid">
           <div className="preview-panel">
-            <Silhouette items={chosen} />
+            <FlatLay items={chosen} />
             <p className="hint">
               {t("main-illustrative-composition-fit-drape-colors")}</p>
             {chosen
@@ -1100,7 +1118,11 @@ function SettingsPanel({
   items: Item[];
   onChanged: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState("appearance");
+  const [tab, setTab] = useState(() => {
+    const asked = sessionStorage.getItem("fashionablyquick.settingsTab");
+    sessionStorage.removeItem("fashionablyquick.settingsTab");
+    return asked || "sync";
+  });
   const [profile, setProfile] = useState<{
       unit: string;
       measurements: Record<string, number>;
@@ -1119,11 +1141,11 @@ function SettingsPanel({
         id="settings"
         label={t("settings-section")}
         options={[
-          ["appearance", t("settings-tab-appearance")],
           ["sync", t("settings-tab-sync")],
-          ["sharing", t("settings-tab-sharing")],
-          ["data", t("settings-tab-data")],
           ["backups", t("settings-tab-backups")],
+          ["sharing", t("settings-tab-sharing")],
+          ["appearance", t("settings-tab-appearance")],
+          ["data", t("settings-tab-data")],
           ["measurements", t("settings-tab-measurements")],
           ["about", t("settings-tab-about")],
         ]}
@@ -1639,6 +1661,13 @@ function App() {
     Settings: [t("nav-settings"), ""],
     Management: [t("nav-settings"), ""],
   };
+  // Today first: it's the everyday screen. Phones show the same pages as a bottom tab bar.
+  const navPages = [
+    { name: "Today", icon: Sparkles },
+    { name: "Closet", icon: LayoutGrid },
+    { name: "Outfits", icon: Bookmark },
+    { name: "Inspiration", icon: Search },
+  ];
   return (
     <div className="app">
       <button className="skip-link" onClick={() => headingRef.current?.focus()}>
@@ -1695,15 +1724,7 @@ function App() {
         </button>
         <span className="nav-caption">{t("main-workspace")}</span>
         <nav>
-          {[
-            { name: "Today", icon: Sparkles },
-            { name: "Inspiration", icon: Search },
-            { name: "Closet", icon: LayoutGrid },
-            { name: "Outfits", icon: Bookmark },
-            ...(management.allowed
-              ? [{ name: "Management", icon: Settings }]
-              : []),
-          ].map(({ name, icon: Icon }) => (
+          {navPages.map(({ name, icon: Icon }) => (
             <button
               className={page === name ? "nav-link active" : "nav-link"}
               key={name}
@@ -1714,7 +1735,7 @@ function App() {
               }}
             >
               <Icon size={19} />
-              {name}
+              {t("nav-" + name.toLowerCase())}
               {name === "Closet" && <span>{active.length}</span>}
             </button>
           ))}
@@ -1776,21 +1797,6 @@ function App() {
         </div>
       </aside>
       <div className="main" inert={mobileNav}>
-        <header className="topbar">
-          <button
-            className="icon-button mobile-menu"
-            aria-label={t("main-toggle-navigation")}
-            aria-expanded={mobileNav}
-            aria-controls="workspace-navigation"
-            onClick={() => setMobileNav(!mobileNav)}
-          >
-            <Menu />
-          </button>
-          <span>
-            {t("main-workspace-2")}{" "}<span className="breadcrumb">/</span>{" "}
-            <strong>{page === "Closet" ? t("main-my-closet") : page}</strong>
-          </span>
-        </header>
         <main className="content">
           <div className="page-heading">
             <div>
@@ -1799,9 +1805,7 @@ function App() {
               </h1>
               <p>{titles[page][1]}</p>
             </div>
-            {page !== "Settings" &&
-              page !== "Management" &&
-              page !== "Inspiration" && (
+            {(page === "Closet" || page === "Outfits") && (
                 <button
                   className="button primary"
                   onClick={() => {
@@ -1824,6 +1828,14 @@ function App() {
           )}
           {page === "Closet" && (
             <>
+              {active.length > 0 && (
+                <SafetyCard
+                  openSettings={(tab) => {
+                    sessionStorage.setItem("fashionablyquick.settingsTab", tab);
+                    setPage("Settings");
+                  }}
+                />
+              )}
               <div className="collection-heading">
                 <div>
                   <h2>
@@ -1965,7 +1977,7 @@ function App() {
                         <p>
                           {[i.brand, i.size || i.shade]
                             .filter(Boolean)
-                            .join(" · ") || t("main-no-brand-or-size")}
+                            .join(" · ") || category(i.categoryId)?.label || ""}
                         </p>
                         <div className="card-tags">
                           <span>
@@ -2017,7 +2029,100 @@ function App() {
             </>
           )}
           {page === "Today" && (
+            <>
+              <SafetyCard
+                openSettings={(tab) => {
+                  sessionStorage.setItem("fashionablyquick.settingsTab", tab);
+                  setPage("Settings");
+                }}
+              />
             <div className="today-layout">
+              <section className="look-result">
+                <div className="look-preview">
+                  <span className="eyebrow">{t("main-preview")}</span>
+                  <FlatLay
+                    items={current}
+                    locked={locked}
+                    onToggleLock={(id) => setLocked(locked.includes(id) ? locked.filter((x) => x !== id) : [...locked, id])}
+                  />
+                  <p className="hint">
+                    {t("main-illustrative-composition-not-a-fit")}</p>
+                </div>
+                <div className="look-pieces">
+                  <h3>{t("main-selected-items")}</h3>
+                  {current.length === 0 ? (
+                    <p className="muted">{t("main-no-result-yet")}</p>
+                  ) : (
+                    current.map((i) => (
+                      <div className="look-piece" key={i.id}>
+                        <div>
+                          <ItemPicture item={i} />
+                        </div>
+                        <span>
+                          <strong>{i.name}</strong>
+                          <small>{category(i.categoryId)?.label}</small>
+                        </span>
+                        <button
+                          className={
+                            "icon-button " +
+                            (locked.includes(i.id) ? "locked" : "")
+                          }
+                          title={
+                            locked.includes(i.id)
+                              ? t("main-unlock-piece")
+                              : t("main-keep-this-piece-in-the")
+                          }
+                          aria-label={locked.includes(i.id) ? t("outfit-unlock-x", { name: i.name }) : t("outfit-lock-x", { name: i.name })}
+                          onClick={() =>
+                            setLocked(
+                              locked.includes(i.id)
+                                ? locked.filter((id) => id !== i.id)
+                                : [...locked, i.id],
+                            )
+                          }
+                        >
+                          {locked.includes(i.id) ? (
+                            <Lock size={17} />
+                          ) : (
+                            <Unlock size={17} />
+                          )}
+                        </button>
+                      </div>
+                    ))
+                  )}
+                  {current.length > 0 && (
+                    <div className="button-stack">
+                      <button
+                        className="button primary"
+                        onClick={() => {
+                          setInitial(generated.itemIds);
+                          setEditOutfit(null);
+                        }}
+                      >
+                        <Bookmark size={16} />
+                        {t("main-make-it-an-outfit")}</button>
+                      <button
+                        className="button secondary"
+                        onClick={async () => {
+                          try {
+                            await api("/wear-events", {
+                              method: "POST",
+                              body: JSON.stringify({
+                                date: new Date().toLocaleDateString("en-CA"),
+                                itemIds: generated.itemIds,
+                              }),
+                            });
+                            notify(t("main-today-s-look-recorded"));
+                          } catch (e) {
+                            notify((e as Error).message);
+                          }
+                        }}
+                      >
+                        <Check size={16} />{t("main-i-wore-this")}</button>
+                    </div>
+                  )}
+                </div>
+              </section>
               <section className="settings-card generation-controls">
                 <fieldset className="generation-fields" disabled={generating}>
                   <div className="generation-heading">
@@ -2052,7 +2157,7 @@ function App() {
                             setFitFeedback(
                               result.notice +
                                 (result.missing.length
-                                  ? " Missing: " + formatMissing(result.missing)
+                                  ? " " + t("main-missing-finish", { missing: formatMissing(result.missing) })
                                   : ""),
                             );
                         } catch (e) {
@@ -2119,6 +2224,8 @@ function App() {
                       </select>
                     </label>
                   </div>
+                  <details className="adjust">
+                    <summary>{t("today-adjust")}</summary>
                   <LayerControls
                     value={plan}
                     onChange={(value) => {
@@ -2133,6 +2240,7 @@ function App() {
                   />
                   <p className="hint">
                     {t("main-we-use-the-occasion-and")}</p>
+                  </details>
 
                   {generated && (
                     <>
@@ -2158,92 +2266,8 @@ function App() {
                   )}
                 </fieldset>
               </section>
-              <section className="look-result">
-                <div className="look-preview">
-                  <span className="eyebrow">{t("main-preview")}</span>
-                  <Silhouette items={current} />
-                  <p className="hint">
-                    {t("main-illustrative-composition-not-a-fit")}</p>
-                </div>
-                <div className="look-pieces">
-                  <h3>{t("main-selected-items")}</h3>
-                  {current.length === 0 ? (
-                    <p className="muted">{t("main-no-result-yet")}</p>
-                  ) : (
-                    current.map((i) => (
-                      <div className="look-piece" key={i.id}>
-                        <div>
-                          <ItemPicture item={i} />
-                        </div>
-                        <span>
-                          <strong>{i.name}</strong>
-                          <small>{category(i.categoryId)?.label}</small>
-                        </span>
-                        <button
-                          className={
-                            "icon-button " +
-                            (locked.includes(i.id) ? "locked" : "")
-                          }
-                          title={
-                            locked.includes(i.id)
-                              ? t("main-unlock-piece")
-                              : t("main-keep-this-piece-in-the")
-                          }
-                          aria-label={
-                            (locked.includes(i.id) ? "Unlock " : "Lock ") +
-                            i.name
-                          }
-                          onClick={() =>
-                            setLocked(
-                              locked.includes(i.id)
-                                ? locked.filter((id) => id !== i.id)
-                                : [...locked, i.id],
-                            )
-                          }
-                        >
-                          {locked.includes(i.id) ? (
-                            <Lock size={17} />
-                          ) : (
-                            <Unlock size={17} />
-                          )}
-                        </button>
-                      </div>
-                    ))
-                  )}
-                  {current.length > 0 && (
-                    <div className="button-stack">
-                      <button
-                        className="button primary"
-                        onClick={() => {
-                          setInitial(generated.itemIds);
-                          setEditOutfit(null);
-                        }}
-                      >
-                        <Bookmark size={16} />
-                        {t("main-make-it-an-outfit")}</button>
-                      <button
-                        className="button secondary"
-                        onClick={async () => {
-                          try {
-                            await api("/wear-events", {
-                              method: "POST",
-                              body: JSON.stringify({
-                                date: new Date().toLocaleDateString("en-CA"),
-                                itemIds: generated.itemIds,
-                              }),
-                            });
-                            notify(t("main-today-s-look-recorded"));
-                          } catch (e) {
-                            notify((e as Error).message);
-                          }
-                        }}
-                      >
-                        <Check size={16} />{t("main-i-wore-this")}</button>
-                    </div>
-                  )}
-                </div>
-              </section>
             </div>
+            </>
           )}
           {page === "Outfits" &&
             (outfits.length ? (
@@ -2273,11 +2297,9 @@ function App() {
                       <button
                         className="outfit-preview"
                         onClick={() => setEditOutfit(o)}
-                        aria-label={(o.readOnly ? "View " : "Edit ") + o.name}
+                        aria-label={o.readOnly ? t("outfit-view-x", { name: o.name }) : t("outfit-edit-x", { name: o.name })}
                       >
-                        <Silhouette
-                          items={items.filter((i) => o.itemIds.includes(i.id))}
-                        />
+                        <FlatLay compact items={items.filter((i) => o.itemIds.includes(i.id))} />
                       </button>
                       <div>
                         <h3>{o.name}</h3>
@@ -2368,6 +2390,19 @@ function App() {
             <SettingsPanel notify={notify} items={items} onChanged={load} />
           )}
         </main>
+        <nav className="tabbar" aria-label={t("main-workspace-navigation")}>
+          {[...navPages, { name: "Settings", icon: Settings }].map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              className={page === name ? "tab active" : "tab"}
+              aria-current={page === name ? "page" : undefined}
+              onClick={() => setPage(name)}
+            >
+              <Icon size={22} aria-hidden="true" />
+              <span>{t("nav-" + name.toLowerCase())}</span>
+            </button>
+          ))}
+        </nav>
       </div>
       {editItem !== undefined && (
         <ItemForm

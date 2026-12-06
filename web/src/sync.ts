@@ -77,6 +77,12 @@ async function bearer(server: string): Promise<string> {
   return token.value;
 }
 
+/** The server to suggest: the one this web app came from, or none in the native apps (their
+ * pages come from inside the app, not from a server). */
+export function defaultServer() {
+  return native || !/^https?:$/.test(location.protocol) ? "" : location.origin;
+}
+
 /** Checks that a URL is a FashionablyQuick server. */
 export async function probe(server: string) {
   const r = await fetch(server.replace(/\/$/, "") + "/v1/info", { credentials: "omit" });

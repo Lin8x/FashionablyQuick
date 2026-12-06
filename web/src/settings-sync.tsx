@@ -4,11 +4,11 @@ import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { call } from "./core/client";
-import { addDevice, disablePush, disconnect, enablePush, onSync, pushSupported, register, removeDevice, syncNow, syncState } from "./sync";
+import { addDevice, defaultServer, disablePush, disconnect, enablePush, onSync, pushSupported, register, removeDevice, syncNow, syncState } from "./sync";
 
 export function SyncSettings({ notify, onChanged }: { notify: (s: string) => void; onChanged: () => Promise<void> }) {
   const [state, setState] = useState(syncState);
-  const [server, setServer] = useState(() => syncState().server || location.origin),
+  const [server, setServer] = useState(() => syncState().server || defaultServer()),
     [invite, setInvite] = useState(""),
     [code, setCode] = useState(""),
     [deviceName, setDeviceName] = useState(""),
@@ -64,7 +64,7 @@ export function SyncSettings({ notify, onChanged }: { notify: (s: string) => voi
           <form onSubmit={(e) => (e.preventDefault(), act(() => register(server, invite.trim()), t("sync-registered")))}>
             <p className="muted">{t("settings-sync-sync-keeps-your-devices-up")}</p>
             <label>
-              {t("start-server-address")}<input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
+              {t("start-server-address")}<input type="url" required placeholder={t("sync-server-placeholder")} value={server} onChange={(e) => setServer(e.target.value)} />
             </label>
             <label>
               {t("settings-sync-invite-code-from-the-server")}<input required autoComplete="off" value={invite} onChange={(e) => setInvite(e.target.value)} />

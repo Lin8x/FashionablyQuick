@@ -529,8 +529,8 @@ page-closet-count =
         [one] One item
        *[other] { $count } items
     }
-page-today-title = Outfit generator
-page-today-subtitle = Choose an occasion and style.
+page-today-title = Today
+page-today-subtitle = An outfit from what you own. Shuffle, keep pieces you like, or adjust.
 page-inspiration-subtitle = Explore looks, clothing and beauty.
 page-outfits-count = { $count } saved
 command-go-to = Go to { $page }
@@ -740,3 +740,24 @@ native-updated-by-obtainium = Obtainium installed this copy and keeps it up to d
 native-open-fdroid = Open F-Droid
 native-open-obtainium = Open Obtainium
 native-installer-opened = The update was verified. Confirm it in the installer that opened.
+
+## Outfits (flat lay)
+outfit-view-x = View { $name }
+outfit-edit-x = Edit { $name }
+today-adjust = Adjust: cohesion, colors, pieces and layers
+outfit-lock-x = Keep { $name } when regenerating
+outfit-unlock-x = Let { $name } change when regenerating
+start-share-code = Send it to your other device
+
+## Keep your closet safe (Today and Closet)
+safety-title = Keep your closet safe
+safety-only-here = Your closet is only on this device.
+safety-syncing = Syncing with { $server }.
+safety-last-backup = Last backup: { $date }.
+safety-no-backup = No backup yet.
+safety-set-up-sync = Sync with my other devices
+safety-back-up-now = Back up now
+safety-backing-up = Backing up…
+safety-backup-settings = Backup settings
+safety-dismiss = Hide this for a week
+sync-server-placeholder = https://closet.example.com

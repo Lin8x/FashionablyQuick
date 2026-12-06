@@ -56,7 +56,7 @@ async function syncBackgroundPlan(s: Schedule) {
 }
 
 const SCHEDULE = "fashionablyquick.backupSchedule";
-const schedule = (): Schedule => ({ every: "weekly", keep: 7, targets: [], ...JSON.parse(localStorage.getItem(SCHEDULE) || "{}") });
+export const schedule = (): Schedule => ({ every: "weekly", keep: 7, targets: [], ...JSON.parse(localStorage.getItem(SCHEDULE) || "{}") });
 const saveSchedule = (s: Schedule) => localStorage.setItem(SCHEDULE, JSON.stringify(s));
 
 const fileName = () => `fashionablyquick-${new Date().toISOString().slice(0, 10)}.fqbackup`;

@@ -6,7 +6,7 @@ import { Shirt, Lock, Plus, Smartphone, Upload } from "lucide-react";
 import { core, call, native } from "./core/client";
 import { createCloset, hasCloset, needsPassphrase, unlock } from "./session";
 import { savedCloset } from "./core/keys";
-import { checkPairing, finishPairing, fingerprintOf, startPairing, syncState } from "./sync";
+import { checkPairing, defaultServer, finishPairing, fingerprintOf, startPairing, syncState } from "./sync";
 
 export function Strength({ value }: { value: string }) {
   const [s, setS] = useState<any>(null);
@@ -33,7 +33,7 @@ export function Start({ onReady }: { onReady: () => void }) {
     [usePass, setUsePass] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const [server, setServer] = useState(() => syncState().server || location.origin),
+  const [server, setServer] = useState(() => syncState().server || defaultServer()),
     [pairing, setPairing] = useState<{ code: string; fingerprint: string } | null>(null),
     [found, setFound] = useState<any>(null),
     [inviterPrint, setInviterPrint] = useState("");
@@ -180,7 +180,7 @@ export function Start({ onReady }: { onReady: () => void }) {
           <form onSubmit={(e) => (e.preventDefault(), run(async () => setPairing(await startPairing(server, name.trim() || t("device-default-name"), usePass ? pass : undefined))))}>
             <p>{t("start-on-a-device-that-already")}</p>
             <label>
-              {t("start-server-address")}<input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
+              {t("start-server-address")}<input type="url" required placeholder={t("sync-server-placeholder")} value={server} onChange={(e) => setServer(e.target.value)} />
             </label>
             <label>
               {t("start-name-for-this-device")}<input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
@@ -198,8 +198,14 @@ export function Start({ onReady }: { onReady: () => void }) {
           <div>
             <p>{t("start-enter-this-pairing-code-on")}</p>
             <textarea className="pairing-code" readOnly rows={5} value={pairing.code} onFocus={(e) => e.currentTarget.select()} />
-            <button className="button secondary" onClick={() => navigator.clipboard.writeText(pairing.code)}>
-              {t("start-copy-code")}</button>
+            <div className="button-row">
+              <button className="button secondary" onClick={() => navigator.clipboard.writeText(pairing.code)}>
+                {t("start-copy-code")}</button>
+              {"share" in navigator && (
+                <button className="button secondary" onClick={() => navigator.share({ text: pairing.code }).catch(() => {})}>
+                  {t("start-share-code")}</button>
+              )}
+            </div>
             <p>
               {t("start-this-device-s-fingerprint")}{" "}<code>{pairing.fingerprint}</code>
             </p>

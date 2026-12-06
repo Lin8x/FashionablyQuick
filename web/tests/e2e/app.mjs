@@ -112,7 +112,7 @@ try {
   await a.getByRole("button", { name: "Start a new closet" }).click();
   await a.getByLabel("Name for this device").fill("Laptop");
   await a.getByRole("button", { name: "Create closet" }).click();
-  await a.getByRole("heading", { name: "Closet" }).waitFor();
+  await a.getByRole("heading", { name: "Closet", exact: true }).waitFor();
   await audit(a, "closet (empty)");
 
   step("adds an item with a photo; the background is removed on the device");
@@ -191,7 +191,7 @@ try {
   const expected = await a.locator("p.hint code").first().textContent();
   assert.equal(shown, expected, "B shows A's fingerprint");
   await b.getByRole("button", { name: /It matches/ }).click();
-  await b.getByRole("heading", { name: "Closet" }).waitFor({ timeout: 30000 });
+  await b.getByRole("heading", { name: "Closet", exact: true }).waitFor({ timeout: 30000 });
   await b.getByText("Blue shirt").first().waitFor({ timeout: 30000 });
   // Photos arrive after the record; wait for the image rather than racing it.
   await b.locator(".item-card img, .card img, img[alt='Blue shirt']").first().waitFor({ timeout: 30000 });
@@ -206,7 +206,7 @@ try {
   await f.getByRole("button", { name: "Start a new closet" }).click();
   await f.getByLabel("Name for this device").fill("Friend");
   await f.getByRole("button", { name: "Create closet" }).click();
-  await f.getByRole("heading", { name: "Closet" }).waitFor();
+  await f.getByRole("heading", { name: "Closet", exact: true }).waitFor();
   await f.getByRole("button", { name: "Settings", exact: true }).click();
   await f.getByRole("tab", { name: "Sync & devices" }).click();
   await f.getByLabel("Invite code from the server's operator").fill(await inviteCode());
@@ -254,7 +254,7 @@ try {
 
   step("locks and unlocks");
   await a.getByRole("button", { name: "Lock closet" }).click();
-  await a.getByRole("button", { name: "Start a new closet" }).or(a.getByRole("heading", { name: "Closet" })).first().waitFor();
+  await a.getByRole("button", { name: "Start a new closet" }).or(a.getByRole("heading", { name: "Closet", exact: true })).first().waitFor();
 
   await audit(a, "locked");
   await saveA11y();
