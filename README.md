@@ -20,9 +20,9 @@ A free, private wardrobe app. Add your clothes and cosmetics once, and get outfi
 
 <p align="center">
   <img src="docs/images/card-1.webp" width="32%" alt="Your whole closet, in one place. Take one photo of each thing you own.">
-  <img src="docs/images/card-2.webp" width="32%" alt="It cuts out the background. And picks up the colors, all on your device.">
-  <img src="docs/images/card-3.webp" width="32%" alt="The same closet everywhere. Sync through a server that can't read it.">
-  <br><sub>FashionablyQuick with a sample shirt.</sub>
+  <img src="docs/images/card-2.webp" width="32%" alt="Outfits from what you own. Press a button and see what goes together.">
+  <img src="docs/images/card-3.webp" width="32%" alt="It cuts out the background. And picks up the colors, all on your device.">
+  <br><sub>FashionablyQuick with sample clothes.</sub>
 </p>
 
 **Contents:** [Overview](#what-is-fashionablyquick) · [Features](#features) · [Coming later](#coming-later) · [Installation](#installation) ([Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [Android](#android) · [Web](#in-your-browser) · [Docker](#docker-and-self-hosting)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Why I made this](#why-i-made-this) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
@@ -38,13 +38,41 @@ FashionablyQuick remembers it for you. You take a photo of each thing once, and 
 All of that stays on your device. If you want your closet on more than one, you can sync them through a server you run, which only ever holds encrypted data.
 
 <p align="center">
-  <img src="docs/images/screen-closet-on-b.png" width="860" alt="The closet with one item, a blue shirt with its background removed">
-  <br><sub>The closet, with a sample shirt. The background was removed on the device.</sub>
+  <img src="docs/images/screen-closet-on-b.png" width="860" alt="The closet with eight pieces of clothing, each with its background removed">
+  <br><sub>The closet, with sample clothes. The backgrounds were removed on the device.</sub>
 </p>
 
 <br>
 
 # Features
+
+
+<p align="center">
+  <img src="docs/images/how-it-works.svg" width="600" alt="Three slots spin through tops, bottoms and shoes from your own closet. They stop on a yellow tee, blue jeans and white sneakers.">
+</p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>👕 See all you own</h3>One photo for each thing.</td>
+<td width="50%" valign="top"><h3>✂️ Clean photos</h3>It cuts out the background for you.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>✨ Get an outfit</h3>It picks from what's clean.</td>
+<td width="50%" valign="top"><h3>🧥 Make your own</h3>Mix pieces and save the ones you like.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>💄 Add your makeup too</h3>Not only clothes.</td>
+<td width="50%" valign="top"><h3>🔄 Use all your devices</h3>Your closet matches on each one.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🤝 Share with a friend</h3>Show one thing or the whole closet.</td>
+<td width="50%" valign="top"><h3>🔒 Keep it private</h3>It's locked on your own device.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>See every feature</b></summary>
+<br>
 
 | | |
 |---|---|
@@ -60,6 +88,8 @@ All of that stays on your device. If you want your closet on more than one, you 
 
 - **iPhone and iPad:** the app is in development and is planned for 0.3.0.
 - **App stores and package managers:** Homebrew, winget, Scoop, Chocolatey, Flathub, Snap, AUR, COPR, Nix and F-Droid aren't live yet. [Where each one stands](docs/installing.md#package-managers)
+
+</details>
 
 <br>
 
