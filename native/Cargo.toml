@@ -25,11 +25,11 @@ tauri = { version = "2", features = [] }
 tauri-plugin-notification = "2"
 fq-core = { path = "../crates/fq-core", default-features = false, features = ["sqlite"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "json"] }
-pgp = "0.21"
+pgp = "0.22"
 sha2 = "0.11"
 hex = "0.4"
 thiserror = "2"
-russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
+russh = { version = "0.67", default-features = false, features = ["ring", "rsa"] }
 russh-sftp = "4"
 tokio = { version = "1", features = ["io-util", "rt"] }
 zeroize = "1"
@@ -43,7 +43,7 @@ workspace = true
 fq-core = { path = "../crates/fq-core", default-features = false, features = ["sqlite", "os-keystore"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Security_Credentials_UI", "Foundation"] }
+windows = { version = "0.101", features = ["Security_Credentials_UI", "Foundation"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
@@ -52,7 +52,7 @@ objc2-local-authentication = { version = "0.3", features = ["LAContext", "LAErro
 block2 = "0.6"
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21"
+jni = "0.22"
 
 [dev-dependencies]
 tempfile = "3.27.0"
